@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.lendel_14.twa",
+        "sha256_cert_fingerprints": ["06:2D:AC:BF:72:E0:D2:72:08:7E:BB:44:08:9A:F8:23:1A:F2:AA:1C:81:59:56:AB:CF:5A:8A:B1:34:4F:15:81"]
+      }
+    }]
