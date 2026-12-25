@@ -1,0 +1,3645 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#ffba99">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Studio Voice FX">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon-512.png">
+  <link rel="icon" type="image/png" href="./icon-512.png">
+  <title>Studio Voice FX — Офлайн-диктофон</title>
+  <!-- Локальный MP3 Encoder (сохраните lame.min.js рядом с index.html) -->
+  <script src="./lame.min.js"></script>
+  <style>
+    /* ====== БАЗОВЫЙ СБРОС И ТЕМА ====== */
+    *, *::before, *::after { box-sizing: border-box; }
+    :root { color-scheme: light; }
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(180deg, #ffba99 0%, #ffd2b8 24%, #ffe6d5 58%, #fff7f0 100%) fixed !important;
+      min-height: 100vh;
+      color: #4a3126 !important;
+      margin: 0;
+      overscroll-behavior-y: none;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      line-height: 1.4;
+    }
+    h1, h2, h3, p { margin: 0; }
+    button, input, select { font-family: inherit; font-size: inherit; color: inherit; }
+    button { background: transparent; border: none; padding: 0; cursor: pointer; }
+    a { text-decoration: none; color: inherit; }
+    ::selection { background: #fed7aa; }
+
+    .glass-card {
+      background: rgba(255, 251, 247, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 214, 189, 0.92);
+      box-shadow: 0 8px 26px rgba(214, 108, 68, 0.12), 0 1px 3px rgba(120, 63, 4, 0.05);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: #f3dfd0;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: #f0825b;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(240, 130, 91, 0.45);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+    input[type="range"].slider-amber::-webkit-slider-thumb { background: #f59e0b; box-shadow: 0 2px 6px rgba(245,158,11,0.45); }
+    input[type="range"].slider-pink::-webkit-slider-thumb { background: #ec4899; box-shadow: 0 2px 6px rgba(236,72,153,0.45); }
+    input[type="range"].slider-emerald::-webkit-slider-thumb { background: #10b981; box-shadow: 0 2px 6px rgba(16,185,129,0.45); }
+    input[type="range"].slider-violet::-webkit-slider-thumb { background: #8b5cf6; box-shadow: 0 2px 6px rgba(139,92,246,0.45); }
+    input[type="range"].slider-sky::-webkit-slider-thumb { background: #0ea5e9; box-shadow: 0 2px 6px rgba(14,165,233,0.45); }
+    input[type="range"].slider-rose::-webkit-slider-thumb { background: #f43f5e; box-shadow: 0 2px 6px rgba(244,63,94,0.45); }
+    input[type="range"].slider-teal::-webkit-slider-thumb { background: #14b8a6; box-shadow: 0 2px 6px rgba(20,184,166,0.45); }
+
+    .fx-tile {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      cursor: grab;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .fx-tile:active { cursor: grabbing; }
+    .fx-tile.tile-dragging { opacity: 0.45; transform: scale(0.95); }
+    .fx-tile.tile-drag-over {
+      border-color: #f0825b !important;
+      box-shadow: 0 0 0 3px rgba(240, 130, 91, 0.25);
+      transform: scale(1.03);
+    }
+    .fx-tile.tile-selected {
+      border-color: #f0825b !important;
+      background: linear-gradient(135deg, rgba(255, 240, 228, 0.96), rgba(255, 250, 245, 0.98));
+      box-shadow: 0 6px 18px rgba(240, 130, 91, 0.22);
+    }
+
+    .recording-pulse { animation: pulseRec 1.2s infinite ease-in-out; }
+    @keyframes pulseRec {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+      50% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+    }
+    @keyframes pulseAnim {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .animate-pulse { animation: pulseAnim 1.5s cubic-bezier(0.4,0,0.6,1) infinite; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(217, 165, 136, 0.55); border-radius: 999px; }
+
+    /* ====== АВТОНОМНЫЕ УТИЛИТЫ (ЗАМЕНА TAILWIND) ====== */
+    .hidden { display: none !important; }
+    .block { display: block; }
+    .flex { display: flex; }
+    .inline-flex { display: inline-flex; }
+    .grid { display: grid; }
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .flex-1 { flex: 1 1 0%; }
+    .shrink-0 { flex-shrink: 0; }
+    .items-center { align-items: center; }
+    .items-start { align-items: flex-start; }
+    .items-end { align-items: flex-end; }
+    .justify-between { justify-content: space-between; }
+    .justify-center { justify-content: center; }
+    .justify-end { justify-content: flex-end; }
+
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+    .gap-1 { gap: 0.25rem; }
+    .gap-1\.5 { gap: 0.375rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-2\.5 { gap: 0.625rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-3\.5 { gap: 0.875rem; }
+    .gap-4 { gap: 1rem; }
+
+    .relative { position: relative; }
+    .absolute { position: absolute; }
+    .fixed { position: fixed; }
+    .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+    .top-0 { top: 0; }
+    .bottom-0 { bottom: 0; }
+    .bottom-5 { bottom: 1.25rem; }
+    .left-1\/2 { left: 50%; }
+    .-translate-x-1\/2 { transform: translateX(-50%); }
+    .z-50 { z-index: 50; }
+    .scale-125 { transform: scale(1.25); }
+
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .ml-1 { margin-left: 0.25rem; }
+    .ml-auto { margin-left: auto; }
+    .mt-1\.5 { margin-top: 0.375rem; }
+    .-mt-2 { margin-top: -0.5rem; }
+    .mb-1 { margin-bottom: 0.25rem; }
+
+    .p-0\.5 { padding: 0.125rem; }
+    .p-1 { padding: 0.25rem; }
+    .p-2\.5 { padding: 0.625rem; }
+    .p-3 { padding: 0.75rem; }
+    .p-4 { padding: 1rem; }
+    .p-5 { padding: 1.25rem; }
+    .px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+    .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+    .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+    .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+    .py-8 { padding-top: 2rem; padding-bottom: 2rem; }
+    .pr-1 { padding-right: 0.25rem; }
+
+    .w-full { width: 100%; }
+    .w-0\.5 { width: 0.125rem; }
+    .w-2 { width: 0.5rem; }
+    .w-2\.5 { width: 0.625rem; }
+    .w-3 { width: 0.75rem; }
+    .w-4 { width: 1rem; }
+    .w-5 { width: 1.25rem; }
+    .w-6 { width: 1.5rem; }
+    .w-7 { width: 1.75rem; }
+    .w-8 { width: 2rem; }
+    .w-10 { width: 2.5rem; }
+    .w-16 { width: 4rem; }
+    .w-32 { width: 8rem; }
+    .h-full { height: 100%; }
+    .h-2 { height: 0.5rem; }
+    .h-2\.5 { height: 0.625rem; }
+    .h-3 { height: 0.75rem; }
+    .h-4 { height: 1rem; }
+    .h-5 { height: 1.25rem; }
+    .h-6 { height: 1.5rem; }
+    .h-7 { height: 1.75rem; }
+    .h-10 { height: 2.5rem; }
+    .h-12 { height: 3rem; }
+    .h-14 { height: 3.5rem; }
+    .h-28 { height: 7rem; }
+    .min-w-0 { min-width: 0; }
+    .min-w-\[46px\] { min-width: 46px; }
+    .min-w-\[78px\] { min-width: 78px; }
+    .min-h-\[54px\] { min-height: 54px; }
+    .max-w-sm { max-width: 24rem; }
+    .max-w-md { max-width: 28rem; }
+    .max-w-7xl { max-width: 80rem; }
+    .max-h-\[65vh\] { max-height: 65vh; }
+
+    .text-\[10px\] { font-size: 10px; }
+    .text-\[11px\] { font-size: 11px; }
+    .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .text-base { font-size: 1rem; line-height: 1.5rem; }
+    .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+    .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .font-extrabold { font-weight: 800; }
+    .uppercase { text-transform: uppercase; }
+    .tracking-tight { letter-spacing: -0.025em; }
+    .tracking-wider { letter-spacing: 0.05em; }
+    .leading-tight { line-height: 1.25; }
+    .leading-snug { line-height: 1.375; }
+    .text-center { text-align: center; }
+    .text-right { text-align: right; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .antialiased { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+    .rounded { border-radius: 0.25rem; }
+    .rounded-md { border-radius: 0.375rem; }
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-full { border-radius: 9999px; }
+
+    .border { border-width: 1px; border-style: solid; border-color: #e5e7eb; }
+    .border-dashed { border-style: dashed; }
+    .outline-none { outline: none; }
+    .overflow-hidden { overflow: hidden; }
+    .overflow-y-auto { overflow-y: auto; }
+    .cursor-pointer { cursor: pointer; }
+    .select-none { user-select: none; -webkit-user-select: none; }
+    .touch-none { touch-action: none; }
+    .pointer-events-none { pointer-events: none; }
+    .backdrop-blur-sm { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+    .backdrop-blur-md { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+
+    .transition { transition: color .15s, background-color .15s, border-color .15s, box-shadow .15s, transform .15s, opacity .15s; }
+    .transition-all { transition: all .15s ease; }
+    .duration-75 { transition-duration: 75ms; }
+
+    .shadow-sm { box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+    .shadow-md { box-shadow: 0 4px 10px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.08); }
+    .shadow-lg { box-shadow: 0 10px 18px -3px rgba(0,0,0,0.12), 0 4px 6px -4px rgba(0,0,0,0.08); }
+    .shadow-emerald-500\/25 { box-shadow: 0 10px 18px -3px rgba(16,185,129,0.28); }
+    .shadow-rose-500\/25 { box-shadow: 0 10px 18px -3px rgba(244,63,94,0.28); }
+    .shadow-\[0_0_6px_rgba\(249\,115\,22\,0\.8\)\] { box-shadow: 0 0 6px rgba(249,115,22,0.8); }
+    .shadow-\[0_0_6px_rgba\(251\,146\,60\,0\.8\)\] { box-shadow: 0 0 6px rgba(251,146,60,0.8); }
+    .shadow-\[0_0_8px_rgba\(249\,115\,22\,0\.7\)\] { box-shadow: 0 0 8px rgba(249,115,22,0.7); }
+    .shadow-\[0_0_8px_rgba\(244\,63\,94\,0\.8\)\] { box-shadow: 0 0 8px rgba(244,63,94,0.8); }
+    .shadow-\[0_0_8px_rgba\(45\,212\,191\,0\.7\)\] { box-shadow: 0 0 8px rgba(45,212,191,0.7); }
+    .shadow-\[0_0_8px_rgba\(56\,189\,248\,0\.7\)\] { box-shadow: 0 0 8px rgba(56,189,248,0.7); }
+    .shadow-\[0_0_8px_rgba\(52\,211\,153\,0\.7\)\] { box-shadow: 0 0 8px rgba(52,211,153,0.7); }
+    .shadow-\[0_0_8px_rgba\(244\,114\,182\,0\.7\)\] { box-shadow: 0 0 8px rgba(244,114,182,0.7); }
+    .shadow-\[0_0_8px_rgba\(129\,140\,248\,0\.7\)\] { box-shadow: 0 0 8px rgba(129,140,248,0.7); }
+    .shadow-\[0_0_8px_rgba\(251\,191\,36\,0\.7\)\] { box-shadow: 0 0 8px rgba(251,191,36,0.7); }
+    .shadow-\[0_0_8px_rgba\(167\,139\,250\,0\.7\)\] { box-shadow: 0 0 8px rgba(167,139,250,0.7); }
+    .shadow-\[0_0_8px_rgba\(251\,113\,133\,0\.7\)\] { box-shadow: 0 0 8px rgba(251,113,133,0.7); }
+    .shadow-\[0_0_8px_rgba\(251\,146\,60\,0\.7\)\] { box-shadow: 0 0 8px rgba(251,146,60,0.7); }
+
+    /* Цвета текста */
+    .text-white { color: #ffffff; }
+    .text-stone-400 { color: #a8a29e; }
+    .text-stone-500 { color: #78716c; }
+    .text-stone-600 { color: #57534e; }
+    .text-stone-700 { color: #44403c; }
+    .text-stone-800 { color: #292524; }
+    .text-stone-900 { color: #1c1917; }
+    .text-slate-500 { color: #64748b; }
+    .text-slate-600 { color: #475569; }
+    .text-slate-700 { color: #334155; }
+    .text-slate-800 { color: #1e293b; }
+    .text-orange-300 { color: #fdba74; }
+    .text-orange-600 { color: #ea580c; }
+    .text-orange-700 { color: #c2410c; }
+    .text-orange-800 { color: #9a3412; }
+    .text-amber-600 { color: #d97706; }
+    .text-amber-900 { color: #78350f; }
+    .text-rose-500 { color: #f43f5e; }
+    .text-rose-600 { color: #e11d48; }
+    .text-rose-700 { color: #be123c; }
+    .text-rose-800 { color: #9f1239; }
+    .text-emerald-600 { color: #059669; }
+    .text-emerald-700 { color: #047857; }
+    .text-teal-600 { color: #0d9488; }
+    .text-sky-600 { color: #0284c7; }
+    .text-indigo-600 { color: #4f46e5; }
+    .text-violet-600 { color: #7c3aed; }
+    .text-pink-600 { color: #db2777; }
+
+    /* Фоны */
+    .bg-white { background-color: #ffffff; }
+    .bg-white\/50 { background-color: rgba(255,255,255,0.5); }
+    .bg-white\/75 { background-color: rgba(255,255,255,0.75); }
+    .bg-white\/80 { background-color: rgba(255,255,255,0.8); }
+    .bg-white\/90 { background-color: rgba(255,255,255,0.9); }
+    .bg-stone-100 { background-color: #f5f5f4; }
+    .bg-stone-200 { background-color: #e7e5e4; }
+    .bg-stone-200\/80 { background-color: rgba(231,229,228,0.8); }
+    .bg-stone-800\/90 { background-color: rgba(41,37,36,0.9); }
+    .bg-stone-900\/35 { background-color: rgba(28,25,23,0.35); }
+    .bg-slate-100 { background-color: #f1f5f9; }
+    .bg-slate-200 { background-color: #e2e8f0; }
+    .bg-orange-50 { background-color: #fff7ed; }
+    .bg-orange-50\/40 { background-color: rgba(255,247,237,0.4); }
+    .bg-orange-50\/70 { background-color: rgba(255,247,237,0.7); }
+    .bg-orange-50\/90 { background-color: rgba(255,247,237,0.9); }
+    .bg-orange-100 { background-color: #ffedd5; }
+    .bg-orange-100\/80 { background-color: rgba(255,237,213,0.8); }
+    .bg-orange-200\/80 { background-color: rgba(254,215,170,0.8); }
+    .bg-orange-400 { background-color: #fb923c; }
+    .bg-orange-500 { background-color: #f97316; }
+    .bg-amber-100 { background-color: #fef3c7; }
+    .bg-amber-400 { background-color: #fbbf24; }
+    .bg-amber-500 { background-color: #f59e0b; }
+    .bg-rose-50 { background-color: #fff1f2; }
+    .bg-rose-50\/90 { background-color: rgba(255,241,242,0.9); }
+    .bg-rose-100 { background-color: #ffe4e6; }
+    .bg-rose-400 { background-color: #fb7185; }
+    .bg-rose-500 { background-color: #f43f5e; }
+    .bg-rose-500\/90 { background-color: rgba(244,63,94,0.9); }
+    .bg-emerald-100 { background-color: #d1fae5; }
+    .bg-emerald-400 { background-color: #34d399; }
+    .bg-emerald-500 { background-color: #10b981; }
+    .bg-emerald-500\/90 { background-color: rgba(16,185,129,0.9); }
+    .bg-teal-400 { background-color: #2dd4bf; }
+    .bg-sky-400 { background-color: #38bdf8; }
+    .bg-indigo-400 { background-color: #818cf8; }
+    .bg-violet-400 { background-color: #a78bfa; }
+    .bg-pink-400 { background-color: #f472b6; }
+    .bg-pink-500 { background-color: #ec4899; }
+
+    /* Градиенты */
+    .bg-gradient-to-r { background-image: linear-gradient(to right, var(--g-from), var(--g-to)); }
+    .bg-gradient-to-b { background-image: linear-gradient(to bottom, var(--g-from), var(--g-to)); }
+    .bg-gradient-to-br { background-image: linear-gradient(to bottom right, var(--g-from), var(--g-via, var(--g-from)), var(--g-to)); }
+    .from-orange-50\/70 { --g-from: rgba(255,247,237,0.7); }
+    .from-orange-50\/80 { --g-from: rgba(255,247,237,0.8); }
+    .from-orange-400 { --g-from: #fb923c; }
+    .from-emerald-500 { --g-from: #10b981; }
+    .from-rose-500 { --g-from: #f43f5e; }
+    .via-rose-400 { --g-via: #fb7185; }
+    .to-rose-50\/50 { --g-to: rgba(255,241,242,0.5); }
+    .to-rose-50\/60 { --g-to: rgba(255,241,242,0.6); }
+    .to-rose-400 { --g-to: #fb7185; }
+    .to-amber-300 { --g-to: #fcd34d; }
+    .to-teal-500 { --g-to: #14b8a6; }
+    .to-pink-500 { --g-to: #ec4899; }
+    .to-red-500 { --g-to: #ef4444; }
+
+    /* Границы */
+    .border-orange-100 { border-color: #ffedd5; }
+    .border-orange-200 { border-color: #fed7aa; }
+    .border-orange-200\/70 { border-color: rgba(254,215,170,0.7); }
+    .border-orange-200\/80 { border-color: rgba(254,215,170,0.8); }
+    .border-orange-300 { border-color: #fdba74; }
+    .border-orange-400 { border-color: #fb923c; }
+    .border-amber-200 { border-color: #fde68a; }
+    .border-amber-500 { border-color: #f59e0b; }
+    .border-rose-200 { border-color: #fecdd3; }
+    .border-rose-300 { border-color: #fda4af; }
+    .border-slate-200 { border-color: #e2e8f0; }
+
+    /* Интерактивность */
+    .hover\:bg-orange-50:hover { background-color: #fff7ed; }
+    .hover\:bg-orange-100:hover { background-color: #ffedd5; }
+    .hover\:bg-orange-200:hover { background-color: #fed7aa; }
+    .hover\:bg-orange-600:hover { background-color: #ea580c; }
+    .hover\:bg-amber-50:hover { background-color: #fffbeb; }
+    .hover\:bg-amber-200:hover { background-color: #fde68a; }
+    .hover\:bg-rose-100:hover { background-color: #ffe4e6; }
+    .hover\:bg-rose-200:hover { background-color: #fecdd3; }
+    .hover\:bg-rose-600:hover { background-color: #e11d48; }
+    .hover\:bg-emerald-600:hover { background-color: #059669; }
+    .hover\:bg-slate-200:hover { background-color: #e2e8f0; }
+    .hover\:bg-stone-200:hover { background-color: #e7e5e4; }
+    .hover\:border-orange-200:hover { border-color: #fed7aa; }
+    .hover\:text-orange-700:hover { color: #c2410c; }
+    .hover\:text-orange-800:hover { color: #9a3412; }
+    .hover\:text-rose-600:hover { color: #e11d48; }
+    .hover\:text-slate-900:hover { color: #0f172a; }
+    .hover\:from-orange-500:hover { --g-from: #f97316; }
+    .hover\:to-rose-500:hover { --g-to: #f43f5e; }
+    .hover\:from-emerald-600:hover { --g-from: #059669; }
+    .hover\:to-teal-600:hover { --g-to: #0d9488; }
+    .hover\:from-rose-600:hover { --g-from: #e11d48; }
+    .hover\:to-pink-600:hover { --g-to: #db2777; }
+    .hover\:to-red-600:hover { --g-to: #dc2626; }
+    .focus\:border-orange-400:focus { border-color: #fb923c; }
+    .focus\:border-amber-400:focus { border-color: #fbbf24; }
+    .active\:scale-95:active { transform: scale(0.95); }
+    .disabled\:opacity-40:disabled { opacity: 0.4; }
+    .disabled\:cursor-not-allowed:disabled { cursor: not-allowed; }
+
+    /* Скрытый чекбокс и переключатели (toggles) */
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+    }
+    .toggle-track {
+      position: relative;
+      display: inline-block;
+      transition: background 0.2s ease;
+    }
+    .toggle-track::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      background: #ffffff;
+      border-radius: 9999px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.18);
+      transition: transform 0.2s ease;
+    }
+    .toggle-lg::after { width: 16px; height: 16px; }
+    .toggle-sm::after { width: 12px; height: 12px; }
+    input.peer:checked + .toggle-lg::after { transform: translateX(20px); }
+    input.peer:checked + .toggle-sm::after { transform: translateX(16px); }
+    input.peer:checked + .tg-orange { background: linear-gradient(to right, #fb923c, #fb7185); }
+    input.peer:checked + .tg-teal { background: linear-gradient(to right, #2dd4bf, #10b981); }
+    input.peer:checked + .tg-sky { background: linear-gradient(to right, #38bdf8, #3b82f6); }
+    input.peer:checked + .tg-emerald { background: linear-gradient(to right, #34d399, #14b8a6); }
+    input.peer:checked + .tg-pink { background: linear-gradient(to right, #f472b6, #f43f5e); }
+    input.peer:checked + .tg-indigo { background: linear-gradient(to right, #818cf8, #3b82f6); }
+    input.peer:checked + .tg-amber { background: linear-gradient(to right, #fbbf24, #f97316); }
+    input.peer:checked + .tg-violet { background: linear-gradient(to right, #a78bfa, #a855f7); }
+    input.peer:checked + .tg-rose { background: linear-gradient(to right, #fb7185, #ef4444); }
+    input.peer:checked + .tg-orange-amber { background: linear-gradient(to right, #fb923c, #f59e0b); }
+
+    /* Адаптивные брейкпоинты */
+    @media (min-width: 640px) {
+      .sm\:px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+      .sm\:px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+      .sm\:py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+      .sm\:p-5 { padding: 1.25rem; }
+      .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .sm\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+      .sm\:col-span-4 { grid-column: span 4 / span 4; }
+      .sm\:col-span-5 { grid-column: span 5 / span 5; }
+      .sm\:col-span-7 { grid-column: span 7 / span 7; }
+      .sm\:col-span-8 { grid-column: span 8 / span 8; }
+      .sm\:justify-between { justify-content: space-between; }
+      .sm\:h-32 { height: 8rem; }
+      .sm\:h-full { height: 100%; }
+      .sm\:w-36 { width: 9rem; }
+      .sm\:text-base { font-size: 1rem; line-height: 1.5rem; }
+      .sm\:text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+    }
+    @media (min-width: 1024px) {
+      .lg\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+      .lg\:col-span-4 { grid-column: span 4 / span 4; }
+      .lg\:col-span-8 { grid-column: span 8 / span 8; }
+      .lg\:flex { display: flex !important; }
+      .lg\:hidden { display: none !important; }
+    }
+    @media (min-width: 1280px) {
+      .xl\:col-span-3 { grid-column: span 3 / span 3; }
+      .xl\:col-span-9 { grid-column: span 9 / span 9; }
+    }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- Уведомление (Toast) -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-stone-800/90 text-white text-xs font-semibold shadow-lg backdrop-blur-md"></div>
+
+  <!-- Модальное окно переименования -->
+  <div id="renameModal" class="hidden fixed inset-0 z-50 bg-stone-900/35 backdrop-blur-sm items-center justify-center p-4">
+    <div class="glass-card rounded-2xl p-5 w-full max-w-sm flex flex-col gap-3">
+      <h3 class="font-bold text-sm text-stone-800">Переименовать запись</h3>
+      <input id="renameInput" type="text" class="w-full px-3 py-2 rounded-xl border border-orange-200 bg-white text-sm text-stone-800 outline-none focus:border-orange-400" placeholder="Название проекта">
+      <div class="flex justify-end gap-2">
+        <button id="btnRenameCancel" class="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 text-xs font-semibold transition">Отмена</button>
+        <button id="btnRenameSave" class="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-400 to-rose-400 hover:from-orange-500 hover:to-rose-500 text-white text-xs font-bold shadow-sm transition">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно готового экспорта -->
+  <div id="exportModal" class="hidden fixed inset-0 z-50 bg-stone-900/35 backdrop-blur-sm items-center justify-center p-4">
+    <div class="glass-card rounded-2xl p-5 w-full max-w-md flex flex-col gap-3">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="font-bold text-sm text-stone-800">Файл готов к скачиванию</h3>
+          <p id="exportFileInfo" class="text-[11px] text-stone-500 font-mono truncate"></p>
+        </div>
+        <button id="btnExportClose" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-bold flex items-center justify-center shrink-0 transition" title="Закрыть">✕</button>
+      </div>
+      <audio id="exportPreviewAudio" controls class="w-full h-10"></audio>
+      <div class="flex flex-wrap items-center gap-2">
+        <a id="exportDownloadLink" href="#" download="" class="flex-1 text-center px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-400 to-rose-400 hover:from-orange-500 hover:to-rose-500 text-white text-xs font-bold shadow-md transition">
+          Скачать файл
+        </a>
+        <button id="btnExportOpen" class="px-3.5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-200 text-xs font-bold transition">
+          Открыть
+        </button>
+        <button id="btnExportShare" class="hidden px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-md transition">
+          Поделиться
+        </button>
+      </div>
+      <p class="text-[10px] text-stone-500 leading-snug">
+        Если в окне Preview скачивание блокируется песочницей браузера, нажмите «Открыть» или «Поделиться», либо откройте <span class="font-mono">index.html</span> напрямую в браузере.
+      </p>
+    </div>
+  </div>
+
+  <!-- Главный контейнер -->
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
+
+    <!-- Шапка -->
+    <header class="glass-card rounded-2xl px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-400 via-rose-400 to-amber-300 flex items-center justify-center text-white shadow-md">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-stone-800 leading-tight">Studio Voice FX</h1>
+          <p class="text-[11px] text-stone-500">Офлайн-диктофон с живой цепочкой эффектов</p>
+        </div>
+      </div>
+
+      <!-- Переключатель вкладок -->
+      <div class="flex bg-orange-100/80 p-1 rounded-xl gap-1">
+        <button id="tabStudioBtn" class="px-3 py-1.5 rounded-lg bg-white text-orange-600 shadow-sm text-xs font-bold transition">Студия</button>
+        <button id="tabTracksBtn" class="px-3 py-1.5 rounded-lg text-stone-600 text-xs font-semibold transition">Дорожки (<span id="tracksCountTab">0</span>)</button>
+        <button id="tabLibraryBtn" class="px-3 py-1.5 rounded-lg text-stone-600 text-xs font-semibold transition lg:hidden">Записи (<span id="libCountMobile">0</span>)</button>
+      </div>
+    </header>
+
+    <!-- Компактный встроенный метроном -->
+    <section class="glass-card rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 flex-wrap">
+        <button id="btnMetronomeToggle" class="px-3.5 py-1.5 rounded-xl bg-orange-100 hover:bg-orange-200 text-orange-800 border border-orange-200 text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+          <span id="metroBtnDot" class="w-2 h-2 rounded-full bg-orange-400"></span>
+          <span id="metroBtnText">Метроном: Выкл</span>
+        </button>
+
+        <div class="flex items-center gap-1.5">
+          <button id="btnMetroMinus" class="w-7 h-7 rounded-lg bg-white hover:bg-orange-100 border border-orange-200 text-stone-700 font-bold text-sm flex items-center justify-center transition" title="Уменьшить темп">−</button>
+          <input id="metroBpmInput" type="number" min="40" max="240" value="120" class="w-16 px-2 py-1 rounded-lg border border-orange-200 bg-white text-center font-mono text-xs font-bold text-orange-700 outline-none focus:border-orange-400" title="Темп (BPM)">
+          <span class="text-[11px] font-semibold text-stone-500">BPM</span>
+          <button id="btnMetroPlus" class="w-7 h-7 rounded-lg bg-white hover:bg-orange-100 border border-orange-200 text-stone-700 font-bold text-sm flex items-center justify-center transition" title="Увеличить темп">+</button>
+        </div>
+      </div>
+
+      <!-- Визуальные доли 1-2-3-4 -->
+      <div class="flex items-center gap-2" id="metroBeats">
+        <span class="metro-beat w-3 h-3 rounded-full bg-orange-200/80 transition-all duration-75" data-beat="0"></span>
+        <span class="metro-beat w-2.5 h-2.5 rounded-full bg-orange-200/80 transition-all duration-75" data-beat="1"></span>
+        <span class="metro-beat w-2.5 h-2.5 rounded-full bg-orange-200/80 transition-all duration-75" data-beat="2"></span>
+        <span class="metro-beat w-2.5 h-2.5 rounded-full bg-orange-200/80 transition-all duration-75" data-beat="3"></span>
+      </div>
+    </section>
+
+    <!-- Основная сетка -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- ЛЕВАЯ КОЛОНКА: БИБЛИОТЕКА ЗАПИСЕЙ -->
+      <aside id="libraryPanel" class="hidden lg:flex lg:col-span-4 xl:col-span-3 flex-col gap-3">
+        <div class="glass-card rounded-2xl p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-bold text-sm text-stone-800">Мои записи</h2>
+            <span id="libCount" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">0</span>
+          </div>
+          <div id="recordingsList" class="flex flex-col gap-2 max-h-[65vh] overflow-y-auto pr-1">
+            <div class="text-center py-8 text-xs text-stone-400">
+              Пока нет записей.<br>Нажмите <span class="font-semibold text-rose-500">Запись</span>, чтобы начать.
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ПРАВАЯ КОЛОНКА: ПЛЕЕР + ЭФФЕКТЫ -->
+      <main id="studioPanel" class="lg:col-span-8 xl:col-span-9 flex flex-col gap-4">
+
+        <!-- Блок волны и главных кнопок -->
+        <section class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div id="activeTrackTitle" class="font-bold text-sm sm:text-base text-slate-800 truncate">Выберите запись или запишите новую</div>
+              <div id="activeTrackMeta" class="text-[11px] text-slate-500 font-mono">00:00.0</div>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <span id="statusBadge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold">Готов</span>
+            </div>
+          </div>
+
+          <!-- Волна -->
+          <div id="waveContainer" class="relative w-full h-28 sm:h-32 rounded-xl bg-gradient-to-b from-orange-50/70 to-rose-50/60 border border-orange-200/70 overflow-hidden cursor-pointer select-none touch-none">
+            <canvas id="waveCanvas" class="w-full h-full block"></canvas>
+            <div id="playheadLine" class="absolute top-0 bottom-0 w-0.5 bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.7)] pointer-events-none hidden"></div>
+          </div>
+
+          <!-- Ползунок перемотки -->
+          <div class="flex items-center gap-2.5 -mt-2">
+            <span id="seekCurrentTime" class="text-[11px] font-mono text-stone-500 min-w-[46px]">00:00.0</span>
+            <input id="seekSlider" type="range" min="0" max="100" step="0.01" value="0" disabled class="w-full flex-1 disabled:opacity-40">
+            <span id="seekTotalTime" class="text-[11px] font-mono text-stone-500 min-w-[46px] text-right">00:00.0</span>
+          </div>
+
+          <!-- Главные кнопки управления -->
+          <div class="flex flex-wrap items-center justify-center sm:justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <button id="btnPlay" disabled class="flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm shadow-lg shadow-emerald-500/25 transition active:scale-95">
+                <svg id="playIcon" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <span id="playBtnText">Play</span>
+              </button>
+
+              <button id="btnRecord" class="flex items-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white font-bold text-sm shadow-lg shadow-rose-500/25 transition active:scale-95">
+                <span id="recDot" class="w-3 h-3 rounded-full bg-white"></span>
+                <span id="recBtnText">Запись</span>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-4">
+              <div id="timerDisplay" class="font-mono text-lg font-bold text-slate-700 min-w-[78px] text-center">00:00.0</div>
+              <div class="flex items-center gap-2 w-32 sm:w-36" title="Общая громкость на выходе">
+                <span class="text-[11px] font-semibold text-slate-500">Out</span>
+                <input id="fxMaster" type="range" min="0" max="1" step="0.01" value="0.85" class="w-full slider-emerald">
+              </div>
+            </div>
+          </div>
+
+          <div id="recordErrorBox" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"></div>
+        </section>
+
+        <!-- Баннер редактирования эффектов конкретной дорожки -->
+        <div id="editingTrackBanner" class="hidden glass-card rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border border-orange-300 bg-orange-50/90">
+          <div class="flex items-center gap-2 text-xs font-bold text-orange-800">
+            <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+            <span>Эффекты для: <span id="editingTrackName">Дорожка 1</span></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnDoneTrackFx" class="px-3 py-1 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold transition">← К дорожкам</button>
+          </div>
+        </div>
+
+        <!-- Панель маршрута сигнала -->
+        <section class="glass-card rounded-2xl px-4 py-3 flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-stone-500">Цепочка сигнала — перетащите квадратики или нажмите для настройки</span>
+            <button id="btnResetFx" class="text-[11px] font-semibold text-orange-600 hover:text-orange-800 transition">Сбросить эффекты</button>
+          </div>
+          <div id="signalFlowBar" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
+        </section>
+
+        <!-- Компактные квадратные плитки эффектов -->
+        <section id="fxTilesGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></section>
+
+        <!-- Раскрываемая панель настроек выбранного эффекта -->
+        <section id="fxDetailDrawer" class="hidden"></section>
+
+        <!-- Хранилище карточек эффектов -->
+        <section id="fxGrid" class="hidden">
+
+          <!-- NOISE GATE -->
+          <div id="cardGate" data-fx="gate" class="glass-card rounded-2xl p-4 flex flex-col gap-3.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-teal-400 shadow-[0_0_8px_rgba(45,212,191,0.7)] shrink-0"></span>
+                <h2 class="font-bold text-sm text-slate-800 truncate">Noise Gate</h2>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button class="btn-move-up w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition" title="Раньше в цепочке">↑</button>
+                <button class="btn-move-down w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition" title="Позже в цепочке">↓</button>
+                <label class="relative inline-flex items-center cursor-pointer ml-1">
+                  <input type="checkbox" id="fxGateOn" class="sr-only peer">
+                  <div class="toggle-track toggle-lg tg-teal w-10 h-5 bg-slate-200 rounded-full"></div>
+                </label>
+              </div>
+            </div>
+            <div class="flex flex-col gap-2.5 text-xs">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Threshold</span>
+                  <span id="valGateThresh" class="font-mono font-semibold text-teal-600">-42 dB</span>
+                </div>
+                <input type="range" id="fxGateThresh" min="-60" max="-10" step="1" value="-42" class="w-full slider-teal">
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Release</span>
+                  <span id="valGateRelease" class="font-mono font-semibold text-teal-600">120 ms</span>
+                </div>
+                <input type="range" id="fxGateRelease" min="20" max="500" step="10" value="120" class="w-full slider-teal">
+              </div>
+            </div>
+          </div>
+
+          <!-- 3-BAND EQ -->
+          <div id="cardEq" data-fx="eq" class="glass-card rounded-2xl p-4 flex flex-col gap-3.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.7)] shrink-0"></span>
+                <h2 class="font-bold text-sm text-slate-800 truncate">3-Band EQ</h2>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button class="btn-move-up w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↑</button>
+                <button class="btn-move-down w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↓</button>
+                <label class="relative inline-flex items-center cursor-pointer ml-1">
+                  <input type="checkbox" id="fxEqOn" class="sr-only peer">
+                  <div class="toggle-track toggle-lg tg-sky w-10 h-5 bg-slate-200 rounded-full"></div>
+                </label>
+              </div>
+            </div>
+            <div class="flex flex-col gap-2.5 text-xs">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Low (200 Hz)</span>
+                  <span id="valEqLow" class="font-mono font-semibold text-sky-600">0 dB</span>
+                </div>
+                <input type="range" id="fxEqLow" min="-12" max="12" step="0.5" value="0" class="w-full slider-sky">
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Mid (<span id="valEqMidFreq">1200 Hz</span>)</span>
+                  <span id="valEqMid" class="font-mono font-semibold text-sky-600">0 dB</span>
+                </div>
+                <input type="range" id="fxEqMid" min="-12" max="12" step="0.5" value="0" class="w-full slider-sky">
+                <input type="range" id="fxEqMidFreq" min="250" max="3800" step="50" value="1200" class="w-full mt-1.5 slider-sky">
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">High (4000 Hz)</span>
+                  <span id="valEqHigh" class="font-mono font-semibold text-sky-600">0 dB</span>
+                </div>
+                <input type="range" id="fxEqHigh" min="-12" max="12" step="0.5" value="0" class="w-full slider-sky">
+              </div>
+            </div>
+          </div>
+
+          <!-- COMPRESSOR -->
+          <div id="cardComp" data-fx="comp" class="glass-card rounded-2xl p-4 flex flex-col gap-3.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)] shrink-0"></span>
+                <h2 class="font-bold text-sm text-slate-800 truncate">Compressor</h2>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button class="btn-move-up w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↑</button>
+                <button class="btn-move-down w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↓</button>
+                <label class="relative inline-flex items-center cursor-pointer ml-1">
+                  <input type="checkbox" id="fxCompOn" class="sr-only peer">
+                  <div class="toggle-track toggle-lg tg-emerald w-10 h-5 bg-slate-200 rounded-full"></div>
+                </label>
+              </div>
+            </div>
+            <div class="flex flex-col gap-2.5 text-xs">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Threshold</span>
+                  <span id="valCompThresh" class="font-mono font-semibold text-emerald-600">-18 dB</span>
+                </div>
+                <input type="range" id="fxCompThresh" min="-48" max="0" step="1" value="-18" class="w-full slider-emerald">
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Ratio</span>
+                  <span id="valCompRatio" class="font-mono font-semibold text-emerald-600">3:1</span>
+                </div>
+                <input type="range" id="fxCompRatio" min="1" max="12" step="0.5" value="3" class="w-full slider-emerald">
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Makeup Gain</span>
+                  <span id="valCompMakeup" class="font-mono font-semibold text-emerald-600">+0 dB</span>
+                </div>
+                <input type="range" id="fxCompMakeup" min="0" max="12" step="0.5" value="0" class="w-full slider-emerald">
+              </div>
+            </div>
+          </div>
+
+          <!-- LO-FI / TAPE DRIFT -->
+          <div id="cardLofi" data-fx="lofi" class="glass-card rounded-2xl p-4 flex flex-col gap-3.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-pink-400 shadow-[0_0_8px_rgba(244,114,182,0.7)] shrink-0"></span>
+                <h2 class="font-bold text-sm text-slate-800 truncate">Lo-Fi / Drift</h2>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button class="btn-move-up w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↑</button>
+                <button class="btn-move-down w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↓</button>
+                <label class="relative inline-flex items-center cursor-pointer ml-1">
+                  <input type="checkbox" id="fxLofiOn" class="sr-only peer">
+                  <div class="toggle-track toggle-lg tg-pink w-10 h-5 bg-slate-200 rounded-full"></div>
+                </label>
+              </div>
+            </div>
+            <div class="flex flex-col gap-2.5 text-xs">
+              <div class="grid grid-cols-3 gap-1 bg-slate-100 p-0.5 rounded-lg" id="lofiWaveGroup">
+                <button data-wave="sine" class="lofi-wave-btn py-1 rounded-md text-slate-600 font-semibold text-[11px] transition">Sine</button>
+                <button data-wave="triangle" class="lofi-wave-btn py-1 rounded-md text-slate-600 font-semibold text-[11px] transition">Triangle</button>
+                <button data-wave="random" class="lofi-wave-btn py-1 rounded-md bg-pink-500 text-white font-bold text-[11px] transition">Random</button>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Rate</span>
+                  <span id="valLofiRate" class="font-mono font-semibold text-pink-600">0.60 Hz</span>
+                </div>
+                <input type="range" id="fxLofiRate" min="0.1" max="4" step="0.05" value="0.6" class="w-full slider-pink">
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Intensity</span>
+                  <span id="valLofiDepth" class="font-mono font-semibold text-pink-600">25%</span>
+                </div>
+                <input type="range" id="fxLofiDepth" min="0" max="1" step="0.01" value="0.25" class="w-full slider-pink">
+              </div>
+            </div>
+          </div>
+
+          <!-- CHORUS -->
+          <div id="cardChorus" data-fx="chorus" class="glass-card rounded-2xl p-4 flex flex-col gap-3.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 shadow-[0_0_8px_rgba(129,140,248,0.7)] shrink-0"></span>
+                <h2 class="font-bold text-sm text-slate-800 truncate">Chorus</h2>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button class="btn-move-up w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↑</button>
+                <button class="btn-move-down w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↓</button>
+                <label class="relative inline-flex items-center cursor-pointer ml-1">
+                  <input type="checkbox" id="fxChorusOn" class="sr-only peer">
+                  <div class="toggle-track toggle-lg tg-indigo w-10 h-5 bg-slate-200 rounded-full"></div>
+                </label>
+              </div>
+            </div>
+            <div class="flex flex-col gap-2.5 text-xs">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Rate</span>
+                  <span id="valChorusRate" class="font-mono font-semibold text-indigo-600">1.2 Hz</span>
+                </div>
+                <input type="range" id="fxChorusRate" min="0.1" max="5" step="0.1" value="1.2" class="w-full">
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Depth</span>
+                  <span id="valChorusDepth" class="font-mono font-semibold text-indigo-600">35%</span>
+                </div>
+                <input type="range" id="fxChorusDepth" min="0" max="1" step="0.01" value="0.35" class="w-full">
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Mix</span>
+                  <span id="valChorusMix" class="font-mono font-semibold text-indigo-600">40%</span>
+                </div>
+                <input type="range" id="fxChorusMix" min="0" max="1" step="0.01" value="0.4" class="w-full">
+              </div>
+            </div>
+          </div>
+
+          <!-- DELAY -->
+          <div id="cardDelay" data-fx="delay" class="glass-card rounded-2xl p-4 flex flex-col gap-3.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.7)] shrink-0"></span>
+                <h2 class="font-bold text-sm text-slate-800 truncate">Delay</h2>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button class="btn-move-up w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↑</button>
+                <button class="btn-move-down w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↓</button>
+                <label class="relative inline-flex items-center cursor-pointer ml-1">
+                  <input type="checkbox" id="fxDelayOn" class="sr-only peer">
+                  <div class="toggle-track toggle-lg tg-amber w-10 h-5 bg-slate-200 rounded-full"></div>
+                </label>
+              </div>
+            </div>
+            <div class="flex flex-col gap-2.5 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <div class="grid grid-cols-2 gap-1 flex-1 bg-slate-100 p-0.5 rounded-lg">
+                  <button id="btnDelayModeSync" class="py-1 rounded-md bg-amber-500 text-white font-bold text-[11px] transition">Sync</button>
+                  <button id="btnDelayModeFree" class="py-1 rounded-md text-slate-600 font-semibold text-[11px] hover:text-slate-900 transition">Free</button>
+                </div>
+                <button id="btnDelayPingPong" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 font-bold text-[11px] hover:bg-amber-50 transition">Ping-Pong</button>
+              </div>
+
+              <div id="delaySyncControls" class="flex flex-col gap-2.5">
+                <div>
+                  <div class="flex justify-between items-center mb-1">
+                    <span class="text-slate-500">BPM (40–240)</span>
+                    <input type="number" id="fxDelayBpmNum" min="40" max="240" value="120" class="w-16 bg-white border border-slate-200 rounded-lg px-2 py-0.5 text-right font-mono text-amber-600 font-semibold outline-none focus:border-amber-400">
+                  </div>
+                  <input type="range" id="fxDelayBpm" min="40" max="240" step="1" value="120" class="w-full slider-amber">
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <span class="text-slate-500">Subdivision</span>
+                    <span id="valDelayMs" class="font-mono font-semibold text-amber-600">500 ms</span>
+                  </div>
+                  <div class="grid grid-cols-5 gap-1" id="delayDivGroup">
+                    <button data-div="1/8" class="div-btn py-1.5 rounded-lg bg-slate-100 text-slate-600 font-mono text-[11px] hover:bg-slate-200 transition">1/8</button>
+                    <button data-div="1/4" class="div-btn py-1.5 rounded-lg bg-amber-500 text-white font-bold font-mono text-[11px] transition">1/4</button>
+                    <button data-div="1/4T" class="div-btn py-1.5 rounded-lg bg-slate-100 text-slate-600 font-mono text-[11px] hover:bg-slate-200 transition">1/4T</button>
+                    <button data-div="1/2" class="div-btn py-1.5 rounded-lg bg-slate-100 text-slate-600 font-mono text-[11px] hover:bg-slate-200 transition">1/2</button>
+                    <button data-div="1/2T" class="div-btn py-1.5 rounded-lg bg-slate-100 text-slate-600 font-mono text-[11px] hover:bg-slate-200 transition">1/2T</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="delayFreeControls" class="hidden">
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Time (Free)</span>
+                  <span id="valDelayFreeMs" class="font-mono font-semibold text-amber-600">350 ms</span>
+                </div>
+                <input type="range" id="fxDelayTimeMs" min="10" max="2000" step="5" value="350" class="w-full slider-amber">
+              </div>
+
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Feedback</span>
+                  <span id="valDelayFeedback" class="font-mono font-semibold text-amber-600">35%</span>
+                </div>
+                <input type="range" id="fxDelayFeedback" min="0" max="0.88" step="0.01" value="0.35" class="w-full slider-amber">
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Wet / Dry Mix</span>
+                  <span id="valDelayMix" class="font-mono font-semibold text-amber-600">30%</span>
+                </div>
+                <input type="range" id="fxDelayMix" min="0" max="1" step="0.01" value="0.3" class="w-full slider-amber">
+              </div>
+            </div>
+          </div>
+
+          <!-- REVERB -->
+          <div id="cardReverb" data-fx="reverb" class="glass-card rounded-2xl p-4 flex flex-col gap-3.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-violet-400 shadow-[0_0_8px_rgba(167,139,250,0.7)] shrink-0"></span>
+                <h2 class="font-bold text-sm text-slate-800 truncate">Reverb</h2>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button class="btn-move-up w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↑</button>
+                <button class="btn-move-down w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↓</button>
+                <label class="relative inline-flex items-center cursor-pointer ml-1">
+                  <input type="checkbox" id="fxReverbOn" class="sr-only peer">
+                  <div class="toggle-track toggle-lg tg-violet w-10 h-5 bg-slate-200 rounded-full"></div>
+                </label>
+              </div>
+            </div>
+            <div class="flex flex-col gap-2.5 text-xs">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Decay</span>
+                  <span id="valReverbDecay" class="font-mono font-semibold text-violet-600">2.2 s</span>
+                </div>
+                <input type="range" id="fxReverbDecay" min="0.4" max="6" step="0.1" value="2.2" class="w-full slider-violet">
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Wet / Dry Mix</span>
+                  <span id="valReverbMix" class="font-mono font-semibold text-violet-600">30%</span>
+                </div>
+                <input type="range" id="fxReverbMix" min="0" max="1" step="0.01" value="0.3" class="w-full slider-violet">
+              </div>
+            </div>
+          </div>
+
+          <!-- LIMITER -->
+          <div id="cardLimiter" data-fx="limiter" class="glass-card rounded-2xl p-4 flex flex-col gap-3.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.7)] shrink-0"></span>
+                <h2 class="font-bold text-sm text-slate-800 truncate">Limiter</h2>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button class="btn-move-up w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↑</button>
+                <button class="btn-move-down w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↓</button>
+                <label class="relative inline-flex items-center cursor-pointer ml-1">
+                  <input type="checkbox" id="fxLimiterOn" class="sr-only peer" checked>
+                  <div class="toggle-track toggle-lg tg-rose w-10 h-5 bg-slate-200 rounded-full"></div>
+                </label>
+              </div>
+            </div>
+            <div class="flex flex-col gap-2.5 text-xs">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Boost (Усиление)</span>
+                  <span id="valLimBoost" class="font-mono font-semibold text-rose-600">+0.0 dB</span>
+                </div>
+                <input type="range" id="fxLimBoost" min="0" max="12" step="0.5" value="0" class="w-full slider-rose">
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Ceiling (Порог пиков)</span>
+                  <span id="valLimCeiling" class="font-mono font-semibold text-rose-600">-1.0 dB</span>
+                </div>
+                <input type="range" id="fxLimCeiling" min="-12" max="-0.2" step="0.2" value="-1.0" class="w-full slider-rose">
+              </div>
+            </div>
+          </div>
+
+          <!-- PITCH SHIFTER -->
+          <div id="cardPitch" data-fx="pitch" class="glass-card rounded-2xl p-4 flex flex-col gap-3.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.7)] shrink-0"></span>
+                <h2 class="font-bold text-sm text-slate-800 truncate">Pitch (Полутона)</h2>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button class="btn-move-up w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↑</button>
+                <button class="btn-move-down w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-500 hover:text-orange-700 text-xs font-bold flex items-center justify-center transition">↓</button>
+                <label class="relative inline-flex items-center cursor-pointer ml-1">
+                  <input type="checkbox" id="fxPitchOn" class="sr-only peer">
+                  <div class="toggle-track toggle-lg tg-orange-amber w-10 h-5 bg-slate-200 rounded-full"></div>
+                </label>
+              </div>
+            </div>
+            <div class="flex flex-col gap-2.5 text-xs">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Semitones (строй)</span>
+                  <span id="valPitchSemi" class="font-mono font-semibold text-orange-600">0 st (Std E)</span>
+                </div>
+                <input type="range" id="fxPitchSemi" min="-12" max="12" step="1" value="0" class="w-full">
+                <div class="grid grid-cols-5 gap-1 mt-1.5">
+                  <button data-semi="-2" class="pitch-preset-btn py-1 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-600 font-mono text-[10px] font-bold transition">-2 D</button>
+                  <button data-semi="-1" class="pitch-preset-btn py-1 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-600 font-mono text-[10px] font-bold transition">-1 Eb</button>
+                  <button data-semi="0" class="pitch-preset-btn py-1 rounded-lg bg-orange-400 text-white font-mono text-[10px] font-bold transition">0 E</button>
+                  <button data-semi="1" class="pitch-preset-btn py-1 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-600 font-mono text-[10px] font-bold transition">+1 F</button>
+                  <button data-semi="2" class="pitch-preset-btn py-1 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-600 font-mono text-[10px] font-bold transition">+2 F#</button>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-500">Mix (Dry / Wet)</span>
+                  <span id="valPitchMix" class="font-mono font-semibold text-orange-600">100%</span>
+                </div>
+                <input type="range" id="fxPitchMix" min="0" max="1" step="0.01" value="1" class="w-full">
+              </div>
+            </div>
+          </div>
+
+        </section>
+
+        <!-- Компактный экспорт внизу -->
+        <section class="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-stone-600">
+            Экспорт обработанного звука (с текущей цепочкой эффектов и хвостом)
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnExportWav" disabled class="px-3.5 py-2 rounded-xl bg-orange-100 hover:bg-orange-200 disabled:opacity-40 text-orange-800 border border-orange-200 text-xs font-bold transition">Экспорт WAV</button>
+            <button id="btnExportMp3" disabled class="px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 disabled:opacity-40 text-rose-800 border border-rose-200 text-xs font-bold transition">Экспорт MP3</button>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- ОТДЕЛЬНОЕ ОКНО: ДОРОЖКИ / СЕКВЕНСОР -->
+      <section id="tracksPanel" class="hidden lg:col-span-8 xl:col-span-9 flex-col gap-4">
+        <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.7)]"></span>
+              <h2 class="font-bold text-base text-stone-800">Дорожки (секвенсор)</h2>
+              <span id="trackCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">0 / 7</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnTracksPlay" disabled class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-40 text-white text-xs font-bold shadow-sm transition active:scale-95">
+                ▶ Слушать микс
+              </button>
+              <button id="btnAddTrack" disabled class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-orange-400 to-rose-400 hover:from-orange-500 hover:to-rose-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm transition active:scale-95">
+                + Записать поверх
+              </button>
+            </div>
+          </div>
+
+          <!-- Панель статуса записи поверх (овердаб) -->
+          <div id="overdubStatusBar" class="hidden items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="overdubStatusDot" class="w-2.5 h-2.5 rounded-full bg-rose-500 recording-pulse shrink-0"></span>
+              <span id="overdubStatusText" class="font-bold text-rose-700 truncate">Запись...</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="overdubTimer" class="font-mono font-bold text-rose-700">00:00.0</span>
+              <button id="btnOverdubStop" class="px-3 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-bold transition">■ Стоп</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-orange-50/70 border border-orange-200/70 rounded-xl p-3">
+            <div class="sm:col-span-7 flex flex-col gap-1">
+              <div class="flex items-center justify-between">
+                <label for="micSelect" class="text-[11px] font-semibold text-stone-600">Микрофон (для записи с телефона)</label>
+                <button id="btnRefreshMics" class="text-[10px] font-semibold text-orange-600 hover:text-orange-800 transition">Обновить</button>
+              </div>
+              <select id="micSelect" class="w-full px-2.5 py-1.5 rounded-lg border border-orange-200 bg-white text-xs text-stone-700 outline-none focus:border-orange-400">
+                <option value="">По умолчанию</option>
+              </select>
+            </div>
+            <div class="sm:col-span-5 flex flex-col gap-1" title="Сдвиг новой дорожки назад, чтобы убрать задержку Bluetooth-наушников">
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="font-semibold text-stone-600">Задержка Bluetooth</span>
+                <span id="valBtLatency" class="font-mono font-bold text-orange-600">0 ms</span>
+              </div>
+              <input id="btLatencySlider" type="range" min="0" max="400" step="10" value="0" class="w-full">
+            </div>
+          </div>
+
+          <div id="tracksList" class="flex flex-col gap-2.5"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // ====== КОНСТАНТЫ И СОСТОЯНИЕ ======
+    const DB_NAME = 'StudioVoiceFX_DB';
+    const STORE_NAME = 'recordings';
+    const MAX_TRACKS = 7;
+    const DEFAULT_CHAIN_ORDER = ['gate', 'pitch', 'eq', 'comp', 'lofi', 'chorus', 'delay', 'reverb', 'limiter'];
+    const FX_LABELS = {
+      gate: 'Noise Gate',
+      pitch: 'Pitch',
+      eq: 'EQ',
+      comp: 'Comp',
+      lofi: 'Lo-Fi',
+      chorus: 'Chorus',
+      delay: 'Delay',
+      reverb: 'Reverb',
+      limiter: 'Limiter'
+    };
+    const FX_DOT_COLORS = {
+      gate: 'bg-teal-400',
+      pitch: 'bg-orange-400',
+      eq: 'bg-sky-400',
+      comp: 'bg-emerald-400',
+      lofi: 'bg-pink-400',
+      chorus: 'bg-indigo-400',
+      delay: 'bg-amber-400',
+      reverb: 'bg-violet-400',
+      limiter: 'bg-rose-400'
+    };
+
+    let db = null;
+    let recordings = [];
+    let activeId = null;
+    let activeAudioBuffer = null;
+    let activeTracksData = [];
+
+    let audioCtx = null;
+    let fxGraph = null;
+    let playSource = null;
+    let playSources = [];
+    let isPlaying = false;
+    let playStartTime = 0;
+    let playOffsetSec = 0;
+    let playDurationSec = 0;
+    let playRaf = null;
+    let isSeekingWave = false;
+    let wakeLock = null;
+
+    let mediaRecorder = null;
+    let mediaStream = null;
+    let recordedChunks = [];
+    let isRecording = false;
+    let isOverdubbing = false;
+    let isSavingTrack = false;
+    let activeRecordTrackIdx = null;
+    let liveRecPeaks = [];
+    let liveRecCanvas = null;
+    let overdubSources = [];
+    let recStartTime = 0;
+    let recTimerInterval = null;
+    let recAnalyser = null;
+    let recWaveRaf = null;
+
+    // ====== ВСТРОЕННЫЙ МЕТРОНОМ ======
+    let metroRunning = false;
+    let metroBpm = 120;
+    let metroBeatIndex = 0;
+    let metroNextNoteTime = 0;
+    let metroTimerId = null;
+
+    let selectedFxKey = null;
+    let draggedFxKey = null;
+    let editingTrackIdx = null;
+    let renameTargetId = null;
+    let fxSaveTimer = null;
+    let toastTimer = null;
+    let isExporting = false;
+    let lastExportUrl = null;
+    let lastExportFile = null;
+
+    function createDefaultFx() {
+      return {
+        master: 0.85,
+        chainOrder: [...DEFAULT_CHAIN_ORDER],
+        gate: { on: false, threshold: -42, release: 120 },
+        pitch: { on: false, semitones: 0, mix: 1 },
+        eq: { on: false, low: 0, mid: 0, midFreq: 1200, high: 0 },
+        comp: { on: false, threshold: -18, ratio: 3, makeup: 0 },
+        lofi: { on: false, wave: 'random', rate: 0.6, depth: 0.25 },
+        chorus: { on: false, rate: 1.2, depth: 0.35, mix: 0.4 },
+        delay: { on: false, mode: 'sync', bpm: 120, div: '1/4', timeMs: 350, pingPong: false, feedback: 0.35, mix: 0.3 },
+        reverb: { on: false, decay: 2.2, mix: 0.3 },
+        limiter: { on: true, boost: 0, ceiling: -1.0 }
+      };
+    }
+
+    let currentFx = createDefaultFx();
+
+    function normalizeFx(raw) {
+      const def = createDefaultFx();
+      if (!raw || typeof raw !== 'object') return def;
+      return {
+        master: typeof raw.master === 'number' ? raw.master : def.master,
+        chainOrder: Array.isArray(raw.chainOrder)
+          ? [...new Set([...raw.chainOrder.filter(k => DEFAULT_CHAIN_ORDER.includes(k)), ...DEFAULT_CHAIN_ORDER])]
+          : [...DEFAULT_CHAIN_ORDER],
+        gate: { ...def.gate, ...(raw.gate || {}) },
+        pitch: { ...def.pitch, ...(raw.pitch || {}) },
+        eq: { ...def.eq, ...(raw.eq || {}) },
+        comp: { ...def.comp, ...(raw.comp || {}) },
+        lofi: { ...def.lofi, ...(raw.lofi || {}) },
+        chorus: { ...def.chorus, ...(raw.chorus || {}) },
+        delay: { ...def.delay, ...(raw.delay || {}) },
+        reverb: { ...def.reverb, ...(raw.reverb || {}) },
+        limiter: { ...def.limiter, ...(raw.limiter || {}) }
+      };
+    }
+
+    // ====== УТИЛИТЫ ======
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function showRecordError(msg) {
+      const box = document.getElementById('recordErrorBox');
+      if (!box) return;
+      if (!msg) {
+        box.textContent = '';
+        box.classList.add('hidden');
+      } else {
+        box.textContent = msg;
+        box.classList.remove('hidden');
+      }
+    }
+
+    function formatTimeTenths(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      const t = Math.floor((sec - Math.floor(sec)) * 10);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${t}`;
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 KB';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function getDelayTimeSeconds(delayFx) {
+      if (delayFx.mode === 'free') {
+        return Math.max(0.01, Math.min(2.0, (delayFx.timeMs || 350) / 1000));
+      }
+      const bpm = Math.max(40, Math.min(240, delayFx.bpm || 120));
+      const quarter = 60 / bpm;
+      const multMap = { '1/8': 0.5, '1/4': 1, '1/4T': 2 / 3, '1/2': 2, '1/2T': 4 / 3 };
+      const mult = multMap[delayFx.div] || 1;
+      return Math.max(0.01, Math.min(2.0, quarter * mult));
+    }
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function getMaxTracksDuration(tracks) {
+      if (!tracks || !tracks.length) return 0;
+      let max = 0;
+      for (const t of tracks) {
+        const d = t.buffer ? Math.max(0, t.buffer.duration - (t.offsetMs || 0) / 1000) : (t.duration || 0);
+        if (d > max) max = d;
+      }
+      return max;
+    }
+
+    // ====== ЛОГИКА МЕТРОНОМА ======
+    function scheduleMetroClick(time, beatIdx) {
+      const ctx = ensureAudioContext();
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      const isAccent = beatIdx === 0;
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isAccent ? 1200 : 880, time);
+      osc.frequency.exponentialRampToValueAtTime(isAccent ? 600 : 440, time + 0.035);
+      env.gain.setValueAtTime(0.0001, time);
+      env.gain.exponentialRampToValueAtTime(isAccent ? 0.35 : 0.22, time + 0.003);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
+      osc.connect(env);
+      env.connect(ctx.destination);
+      osc.start(time);
+      osc.stop(time + 0.06);
+
+      const delayMs = Math.max(0, (time - ctx.currentTime) * 1000);
+      setTimeout(() => {
+        if (!metroRunning) return;
+        document.querySelectorAll('.metro-beat').forEach((dot, i) => {
+          if (i === beatIdx) {
+            dot.className = isAccent
+              ? 'metro-beat w-3 h-3 rounded-full bg-rose-500 scale-125 shadow-[0_0_8px_rgba(244,63,94,0.8)] transition-all duration-75'
+              : 'metro-beat w-2.5 h-2.5 rounded-full bg-orange-400 scale-125 shadow-[0_0_6px_rgba(251,146,60,0.8)] transition-all duration-75';
+          } else {
+            dot.className = i === 0
+              ? 'metro-beat w-3 h-3 rounded-full bg-orange-200/80 transition-all duration-75'
+              : 'metro-beat w-2.5 h-2.5 rounded-full bg-orange-200/80 transition-all duration-75';
+          }
+        });
+      }, delayMs);
+    }
+
+    function metroScheduler() {
+      if (!metroRunning) return;
+      const ctx = ensureAudioContext();
+      const lookaheadSec = 0.1;
+      while (metroNextNoteTime < ctx.currentTime + lookaheadSec) {
+        scheduleMetroClick(metroNextNoteTime, metroBeatIndex);
+        const secondsPerBeat = 60.0 / Math.max(40, Math.min(240, metroBpm));
+        metroNextNoteTime += secondsPerBeat;
+        metroBeatIndex = (metroBeatIndex + 1) % 4;
+      }
+    }
+
+    function updateMetronomeUI() {
+      const btn = document.getElementById('btnMetronomeToggle');
+      const dot = document.getElementById('metroBtnDot');
+      const txt = document.getElementById('metroBtnText');
+      if (metroRunning) {
+        btn.className = 'px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-orange-400 to-rose-400 text-white border border-orange-400 text-xs font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95';
+        dot.className = 'w-2 h-2 rounded-full bg-white animate-pulse';
+        txt.textContent = 'Метроном: Вкл';
+      } else {
+        btn.className = 'px-3.5 py-1.5 rounded-xl bg-orange-100 hover:bg-orange-200 text-orange-800 border border-orange-200 text-xs font-bold flex items-center gap-1.5 transition active:scale-95';
+        dot.className = 'w-2 h-2 rounded-full bg-orange-400';
+        txt.textContent = 'Метроном: Выкл';
+        document.querySelectorAll('.metro-beat').forEach((d, i) => {
+          d.className = i === 0
+            ? 'metro-beat w-3 h-3 rounded-full bg-orange-200/80 transition-all duration-75'
+            : 'metro-beat w-2.5 h-2.5 rounded-full bg-orange-200/80 transition-all duration-75';
+        });
+      }
+    }
+
+    function startMetronome() {
+      const ctx = ensureAudioContext();
+      metroRunning = true;
+      metroBeatIndex = 0;
+      metroNextNoteTime = ctx.currentTime + 0.03;
+      clearInterval(metroTimerId);
+      metroTimerId = setInterval(metroScheduler, 25);
+      updateMetronomeUI();
+    }
+
+    function stopMetronome() {
+      metroRunning = false;
+      clearInterval(metroTimerId);
+      metroTimerId = null;
+      updateMetronomeUI();
+    }
+
+    function setMetroBpm(val) {
+      const clamped = Math.max(40, Math.min(240, parseInt(val, 10) || 120));
+      metroBpm = clamped;
+      document.getElementById('metroBpmInput').value = String(clamped);
+    }
+
+    // ====== SCREEN WAKE LOCK ======
+    async function requestWakeLock() {
+      if (!('wakeLock' in navigator)) return;
+      try {
+        if (wakeLock) await wakeLock.release();
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      } catch (e) {
+        wakeLock = null;
+      }
+    }
+
+    async function releaseWakeLock() {
+      if (!wakeLock) return;
+      try { await wakeLock.release(); } catch (e) {}
+      wakeLock = null;
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && isRecording) {
+        requestWakeLock();
+      }
+    });
+
+    // ====== ПЕРЕМОТКА (PLAYHEAD) ======
+    function updatePlayheadUI(sec) {
+      const dur = Math.max(0.01, playDurationSec || getMaxTracksDuration(activeTracksData) || (activeAudioBuffer ? activeAudioBuffer.duration : 0));
+      const clamped = Math.max(0, Math.min(dur, sec || 0));
+      const pct = Math.min(100, (clamped / dur) * 100);
+      const line = document.getElementById('playheadLine');
+      const slider = document.getElementById('seekSlider');
+      const curTimeEl = document.getElementById('seekCurrentTime');
+      const totTimeEl = document.getElementById('seekTotalTime');
+
+      if (activeAudioBuffer || activeTracksData.length) {
+        line.classList.remove('hidden');
+        line.style.left = pct + '%';
+      } else {
+        line.classList.add('hidden');
+      }
+
+      document.querySelectorAll('.track-playhead').forEach(ph => {
+        if (activeTracksData.length || isRecording) {
+          ph.classList.remove('hidden');
+          ph.style.left = pct + '%';
+        } else {
+          ph.classList.add('hidden');
+        }
+      });
+
+      if (slider) {
+        slider.max = String(dur);
+        slider.value = String(clamped);
+        slider.disabled = !(activeAudioBuffer || activeTracksData.length);
+      }
+      if (curTimeEl) curTimeEl.textContent = formatTimeTenths(clamped);
+      if (totTimeEl) totTimeEl.textContent = formatTimeTenths(dur);
+      document.getElementById('timerDisplay').textContent = formatTimeTenths(clamped);
+    }
+
+    function seekTo(sec) {
+      const dur = playDurationSec || getMaxTracksDuration(activeTracksData) || (activeAudioBuffer ? activeAudioBuffer.duration : 0);
+      if (!dur) return;
+      const target = Math.max(0, Math.min(dur, sec));
+      playOffsetSec = target;
+      updatePlayheadUI(target);
+      if (isPlaying) startPlayback(target);
+    }
+
+    // ====== INDEXEDDB ======
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = e => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = e => {
+          db = e.target.result;
+          resolve(db);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbGetAll() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbPut(item) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const req = tx.objectStore(STORE_NAME).put(item);
+        req.onsuccess = () => resolve(true);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbDelete(id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const req = tx.objectStore(STORE_NAME).delete(id);
+        req.onsuccess = () => resolve(true);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveActiveFxDebounced() {
+      if (!activeId) return;
+      clearTimeout(fxSaveTimer);
+      fxSaveTimer = setTimeout(async () => {
+        const rec = recordings.find(r => r.id === activeId);
+        if (!rec) return;
+        if (editingTrackIdx !== null && activeTracksData[editingTrackIdx]) {
+          activeTracksData[editingTrackIdx].fx = JSON.parse(JSON.stringify(currentFx));
+          if (rec.tracks && rec.tracks[editingTrackIdx]) {
+            rec.tracks[editingTrackIdx].fx = JSON.parse(JSON.stringify(currentFx));
+          }
+        } else {
+          rec.fx = JSON.parse(JSON.stringify(currentFx));
+        }
+        try { await dbPut(rec); } catch (e) {}
+      }, 200);
+    }
+
+    // ====== СПИСОК МИКРОФОНОВ ======
+    async function refreshMicrophones() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const mics = devices.filter(d => d.kind === 'audioinput');
+        const select = document.getElementById('micSelect');
+        const prev = select.value;
+        select.innerHTML = `<option value="">По умолчанию (система)</option>`;
+        mics.forEach((m, i) => {
+          const opt = document.createElement('option');
+          opt.value = m.deviceId;
+          opt.textContent = m.label || `Микрофон ${i + 1}`;
+          select.appendChild(opt);
+        });
+        if ([...select.options].some(o => o.value === prev)) select.value = prev;
+      } catch (e) {}
+    }
+
+    // ====== ВИЗУАЛИЗАЦИЯ ВОЛНЫ ======
+    function resizeWaveCanvas() {
+      const canvas = document.getElementById('waveCanvas');
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (rect.width < 10 || rect.height < 10) return;
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      canvas.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawStaticWave(buffer) {
+      resizeWaveCanvas();
+      const canvas = document.getElementById('waveCanvas');
+      const ctx2d = canvas.getContext('2d');
+      const w = canvas.parentElement.clientWidth;
+      const h = canvas.parentElement.clientHeight;
+      ctx2d.clearRect(0, 0, w, h);
+
+      if (!buffer) {
+        ctx2d.strokeStyle = 'rgba(240, 130, 91, 0.25)';
+        ctx2d.beginPath();
+        ctx2d.moveTo(0, h / 2);
+        ctx2d.lineTo(w, h / 2);
+        ctx2d.stroke();
+        return;
+      }
+
+      const data = buffer.getChannelData(0);
+      const step = Math.max(1, Math.floor(data.length / Math.max(1, w)));
+      const mid = h / 2;
+
+      const grad = ctx2d.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#fb923c');
+      grad.addColorStop(0.5, '#f43f5e');
+      grad.addColorStop(1, '#fb923c');
+      ctx2d.fillStyle = grad;
+
+      for (let x = 0; x < w; x++) {
+        let min = 1, max = -1;
+        const start = x * step;
+        for (let j = 0; j < step && start + j < data.length; j++) {
+          const v = data[start + j];
+          if (v < min) min = v;
+          if (v > max) max = v;
+        }
+        const barH = Math.max(2, (max - min) * mid * 0.9);
+        ctx2d.fillRect(x, mid - barH / 2, 1.5, barH);
+      }
+    }
+
+    function drawLiveWave() {
+      if (!isRecording || !recAnalyser) return;
+      resizeWaveCanvas();
+      const canvas = document.getElementById('waveCanvas');
+      const ctx2d = canvas.getContext('2d');
+      const w = canvas.parentElement.clientWidth;
+      const h = canvas.parentElement.clientHeight;
+      const buf = new Uint8Array(recAnalyser.fftSize);
+      recAnalyser.getByteTimeDomainData(buf);
+
+      ctx2d.clearRect(0, 0, w, h);
+      ctx2d.lineWidth = 2.2;
+      ctx2d.strokeStyle = '#f43f5e';
+      ctx2d.beginPath();
+      const slice = w / buf.length;
+      let peak = 0;
+      for (let i = 0; i < buf.length; i++) {
+        const v = (buf[i] - 128) / 128.0;
+        if (Math.abs(v) > peak) peak = Math.abs(v);
+        const y = (buf[i] / 128.0) * (h / 2);
+        if (i === 0) ctx2d.moveTo(0, y);
+        else ctx2d.lineTo(i * slice, y);
+      }
+      ctx2d.stroke();
+
+      if (isOverdubbing && activeRecordTrackIdx !== null) {
+        const elapsed = (Date.now() - recStartTime) / 1000;
+        liveRecPeaks.push({ t: elapsed, p: Math.min(1, peak * 1.6) });
+        const timelineDur = Math.max(5, getMaxTracksDuration(activeTracksData), elapsed);
+        if (liveRecCanvas) {
+          drawLiveTimelineWave(liveRecCanvas, liveRecPeaks, timelineDur);
+        }
+        const pct = Math.min(100, (elapsed / timelineDur) * 100);
+        document.querySelectorAll('.track-playhead').forEach(ph => {
+          ph.classList.remove('hidden');
+          ph.style.left = pct + '%';
+        });
+      }
+
+      recWaveRaf = requestAnimationFrame(drawLiveWave);
+    }
+
+    function drawLiveTimelineWave(canvas, peaks, totalDur) {
+      if (!canvas || !peaks.length) return;
+      const w = canvas.clientWidth || 220;
+      const h = canvas.clientHeight || 44;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+      const ctx2d = canvas.getContext('2d');
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx2d.clearRect(0, 0, w, h);
+
+      const mid = h / 2;
+      ctx2d.fillStyle = '#f43f5e';
+      const dur = Math.max(0.5, totalDur);
+      for (let i = 0; i < peaks.length; i++) {
+        const x = (peaks[i].t / dur) * w;
+        const barH = Math.max(2, peaks[i].p * mid * 1.85);
+        ctx2d.fillRect(x, mid - barH / 2, 2, barH);
+      }
+    }
+
+    // ====== АУДИО ГРАФ ЭФФЕКТОВ ======
+    function createReverbImpulse(ctx, decaySec) {
+      const rate = ctx.sampleRate;
+      const len = Math.max(1, Math.floor(rate * Math.max(0.4, Math.min(6, decaySec))));
+      const impulse = ctx.createBuffer(2, len, rate);
+      const preDelay = Math.floor(rate * 0.014);
+
+      for (let ch = 0; ch < 2; ch++) {
+        const out = impulse.getChannelData(ch);
+        let lp = 0;
+        for (let i = preDelay; i < len; i++) {
+          const t = (i - preDelay) / Math.max(1, len - preDelay);
+          const env = Math.pow(1 - t, 2.8);
+          const noise = Math.random() * 2 - 1;
+          lp = lp * 0.55 + noise * 0.45;
+          const early = i < preDelay + rate * 0.04 ? 0.35 : 1;
+          out[i] = lp * env * early * 0.55;
+        }
+      }
+      return impulse;
+    }
+
+    function createSmoothRandomLfoBuffer(ctx, durationSec = 8, knotIntervalSec = 0.28) {
+      const rate = ctx.sampleRate;
+      const length = Math.floor(rate * durationSec);
+      const buffer = ctx.createBuffer(1, length, rate);
+      const data = buffer.getChannelData(0);
+      const knotsCount = Math.max(4, Math.floor(durationSec / knotIntervalSec));
+      const knots = new Float32Array(knotsCount);
+      for (let i = 0; i < knotsCount; i++) knots[i] = Math.random() * 2 - 1;
+      for (let i = 0; i < length; i++) {
+        const pos = (i / length) * knotsCount;
+        const i0 = Math.floor(pos) % knotsCount;
+        const i1 = (i0 + 1) % knotsCount;
+        const f = pos - Math.floor(pos);
+        const mu = (1 - Math.cos(f * Math.PI)) * 0.5;
+        data[i] = knots[i0] * (1 - mu) + knots[i1] * mu;
+      }
+      return buffer;
+    }
+
+    function applyNoiseGateToBuffer(ctx, buffer, thresholdDb, releaseMs) {
+      const threshLin = Math.pow(10, thresholdDb / 20);
+      const releaseSamples = Math.max(1, Math.floor((releaseMs / 1000) * buffer.sampleRate));
+      const releaseCoef = Math.exp(-1 / releaseSamples);
+      const out = ctx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
+
+      for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+        const src = buffer.getChannelData(ch);
+        const dst = out.getChannelData(ch);
+        let env = 0;
+        let gain = 0;
+        for (let i = 0; i < src.length; i++) {
+          const abs = Math.abs(src[i]);
+          env = abs > env ? abs : env * 0.9992;
+          const target = env >= threshLin ? 1 : 0;
+          gain = target > gain ? gain + (1 - gain) * 0.08 : gain * releaseCoef;
+          dst[i] = src[i] * gain;
+        }
+      }
+      return out;
+    }
+
+    function buildEffectsGraph(ctx, fx) {
+      const inputNode = ctx.createGain();
+      const masterGain = ctx.createGain();
+      masterGain.gain.value = Math.min(1, Math.max(0, fx.master));
+
+      const disposableNodes = [inputNode, masterGain];
+      const stoppableSources = [];
+
+      // Pitch Shifter
+      const pitchIn = ctx.createGain();
+      const pitchDry = ctx.createGain();
+      const pitchWet = ctx.createGain();
+      const pitchOut = ctx.createGain();
+      const pitchDelayA = ctx.createDelay(0.2);
+      const pitchDelayB = ctx.createDelay(0.2);
+      const pitchFadeA = ctx.createGain();
+      const pitchFadeB = ctx.createGain();
+      pitchFadeA.gain.value = 0;
+      pitchFadeB.gain.value = 0;
+
+      const PITCH_WIN = 0.055;
+      const pLen = Math.max(64, Math.floor(ctx.sampleRate * 1.0));
+      const rampBufUp = ctx.createBuffer(1, pLen, ctx.sampleRate);
+      const rampBufDn = ctx.createBuffer(1, pLen, ctx.sampleRate);
+      const fadeBuf = ctx.createBuffer(1, pLen, ctx.sampleRate);
+      const upData = rampBufUp.getChannelData(0);
+      const dnData = rampBufDn.getChannelData(0);
+      const fData = fadeBuf.getChannelData(0);
+      for (let i = 0; i < pLen; i++) {
+        const p = i / pLen;
+        upData[i] = p * PITCH_WIN;
+        dnData[i] = (1 - p) * PITCH_WIN;
+        fData[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * p);
+      }
+
+      const pRampA = ctx.createBufferSource();
+      const pRampB = ctx.createBufferSource();
+      const pFadeSrcA = ctx.createBufferSource();
+      const pFadeSrcB = ctx.createBufferSource();
+      pRampA.buffer = rampBufUp; pRampA.loop = true;
+      pRampB.buffer = rampBufUp; pRampB.loop = true;
+      pFadeSrcA.buffer = fadeBuf; pFadeSrcA.loop = true;
+      pFadeSrcB.buffer = fadeBuf; pFadeSrcB.loop = true;
+
+      pRampA.connect(pitchDelayA.delayTime);
+      pRampB.connect(pitchDelayB.delayTime);
+      pFadeSrcA.connect(pitchFadeA.gain);
+      pFadeSrcB.connect(pitchFadeB.gain);
+
+      pRampA.start(0, 0);
+      pFadeSrcA.start(0, 0);
+      pRampB.start(0, 0.5);
+      pFadeSrcB.start(0, 0.5);
+      stoppableSources.push(pRampA, pRampB, pFadeSrcA, pFadeSrcB);
+
+      pitchIn.connect(pitchDry);
+      pitchDry.connect(pitchOut);
+      pitchIn.connect(pitchDelayA);
+      pitchDelayA.connect(pitchFadeA);
+      pitchFadeA.connect(pitchWet);
+      pitchIn.connect(pitchDelayB);
+      pitchDelayB.connect(pitchFadeB);
+      pitchFadeB.connect(pitchWet);
+      pitchWet.connect(pitchOut);
+      disposableNodes.push(pitchIn, pitchDry, pitchWet, pitchOut, pitchDelayA, pitchDelayB, pitchFadeA, pitchFadeB, pRampA, pRampB, pFadeSrcA, pFadeSrcB);
+      let lastPitchDir = 1;
+
+      // EQ
+      const eqLow = ctx.createBiquadFilter();
+      eqLow.type = 'lowshelf';
+      eqLow.frequency.value = 200;
+      const eqMid = ctx.createBiquadFilter();
+      eqMid.type = 'peaking';
+      eqMid.Q.value = 1.1;
+      const eqHigh = ctx.createBiquadFilter();
+      eqHigh.type = 'highshelf';
+      eqHigh.frequency.value = 4000;
+      const eqIn = ctx.createGain();
+      const eqOut = ctx.createGain();
+      eqIn.connect(eqLow);
+      eqLow.connect(eqMid);
+      eqMid.connect(eqHigh);
+      eqHigh.connect(eqOut);
+      disposableNodes.push(eqIn, eqLow, eqMid, eqHigh, eqOut);
+
+      // Compressor
+      const compIn = ctx.createGain();
+      const comp = ctx.createDynamicsCompressor();
+      comp.attack.value = 0.015;
+      comp.release.value = 0.18;
+      comp.knee.value = 24;
+      const compMakeup = ctx.createGain();
+      const compOut = ctx.createGain();
+      compIn.connect(comp);
+      comp.connect(compMakeup);
+      compMakeup.connect(compOut);
+      disposableNodes.push(compIn, comp, compMakeup, compOut);
+
+      // Lo-Fi / Tape Drift
+      const lofiIn = ctx.createGain();
+      const lofiDry = ctx.createGain();
+      const lofiWet = ctx.createGain();
+      const lofiDelay = ctx.createDelay(0.05);
+      lofiDelay.delayTime.value = 0.008;
+      const lofiFilter = ctx.createBiquadFilter();
+      lofiFilter.type = 'lowpass';
+      lofiFilter.frequency.value = 6500;
+      const lofiOsc = ctx.createOscillator();
+      const lofiOscGain = ctx.createGain();
+      const lofiRandomBuf = createSmoothRandomLfoBuffer(ctx, 8, 0.28);
+      const lofiRandomSrc = ctx.createBufferSource();
+      lofiRandomSrc.buffer = lofiRandomBuf;
+      lofiRandomSrc.loop = true;
+      const lofiRandLp = ctx.createBiquadFilter();
+      lofiRandLp.type = 'lowpass';
+      lofiRandLp.frequency.value = 4;
+      const lofiRandGain = ctx.createGain();
+
+      lofiOsc.connect(lofiOscGain);
+      lofiOscGain.connect(lofiDelay.delayTime);
+      lofiRandomSrc.connect(lofiRandLp);
+      lofiRandLp.connect(lofiRandGain);
+      lofiRandGain.connect(lofiDelay.delayTime);
+      lofiOsc.start();
+      lofiRandomSrc.start();
+      stoppableSources.push(lofiOsc, lofiRandomSrc);
+
+      const lofiOut = ctx.createGain();
+      lofiIn.connect(lofiDry);
+      lofiDry.connect(lofiOut);
+      lofiIn.connect(lofiDelay);
+      lofiDelay.connect(lofiFilter);
+      lofiFilter.connect(lofiWet);
+      lofiWet.connect(lofiOut);
+      disposableNodes.push(lofiIn, lofiDry, lofiWet, lofiDelay, lofiFilter, lofiOsc, lofiOscGain, lofiRandomSrc, lofiRandLp, lofiRandGain, lofiOut);
+
+      // Chorus
+      const chorusIn = ctx.createGain();
+      const chorusDry = ctx.createGain();
+      const chorusWet = ctx.createGain();
+      const chorusDelay = ctx.createDelay(0.06);
+      chorusDelay.delayTime.value = 0.018;
+      const chorusOsc = ctx.createOscillator();
+      chorusOsc.type = 'sine';
+      const chorusOscGain = ctx.createGain();
+      chorusOsc.connect(chorusOscGain);
+      chorusOscGain.connect(chorusDelay.delayTime);
+      chorusOsc.start();
+      stoppableSources.push(chorusOsc);
+      const chorusOut = ctx.createGain();
+      chorusIn.connect(chorusDry);
+      chorusDry.connect(chorusOut);
+      chorusIn.connect(chorusDelay);
+      chorusDelay.connect(chorusWet);
+      chorusWet.connect(chorusOut);
+      disposableNodes.push(chorusIn, chorusDry, chorusWet, chorusDelay, chorusOsc, chorusOscGain, chorusOut);
+
+      // Delay
+      const delayIn = ctx.createGain();
+      const delayDry = ctx.createGain();
+      const delayWet = ctx.createGain();
+      const delayNodeL = ctx.createDelay(2.2);
+      const delayNodeR = ctx.createDelay(2.2);
+      const delayFbL = ctx.createGain();
+      const delayFbR = ctx.createGain();
+      const delayFilterL = ctx.createBiquadFilter();
+      delayFilterL.type = 'lowpass';
+      delayFilterL.frequency.value = 4800;
+      const delayFilterR = ctx.createBiquadFilter();
+      delayFilterR.type = 'lowpass';
+      delayFilterR.frequency.value = 4800;
+      const delayMerger = ctx.createChannelMerger(2);
+      const delayOut = ctx.createGain();
+
+      delayIn.connect(delayDry);
+      delayDry.connect(delayOut);
+      delayIn.connect(delayNodeL);
+      delayNodeL.connect(delayFilterL);
+      delayFilterL.connect(delayMerger, 0, 0);
+      delayNodeR.connect(delayFilterR);
+      delayFilterR.connect(delayMerger, 0, 1);
+      delayMerger.connect(delayWet);
+      delayWet.connect(delayOut);
+
+      const delayFbSelf = ctx.createGain();
+      const delayFbCross = ctx.createGain();
+      delayFilterL.connect(delayFbSelf);
+      delayFbSelf.connect(delayFbL);
+      delayFbL.connect(delayNodeL);
+
+      delayFilterL.connect(delayFbCross);
+      delayFbCross.connect(delayNodeR);
+      delayFilterR.connect(delayFbR);
+      delayFbR.connect(delayNodeL);
+
+      disposableNodes.push(delayIn, delayDry, delayWet, delayNodeL, delayNodeR, delayFbL, delayFbR, delayFilterL, delayFilterR, delayMerger, delayFbSelf, delayFbCross, delayOut);
+
+      // Reverb
+      const reverbIn = ctx.createGain();
+      const reverbDry = ctx.createGain();
+      const reverbWet = ctx.createGain();
+      const convolver = ctx.createConvolver();
+      let lastDecay = fx.reverb.decay;
+      convolver.buffer = createReverbImpulse(ctx, lastDecay);
+      const reverbOut = ctx.createGain();
+      reverbIn.connect(reverbDry);
+      reverbDry.connect(reverbOut);
+      reverbIn.connect(convolver);
+      convolver.connect(reverbWet);
+      reverbWet.connect(reverbOut);
+      disposableNodes.push(reverbIn, reverbDry, reverbWet, convolver, reverbOut);
+
+      // Limiter
+      const limIn = ctx.createGain();
+      const limBoost = ctx.createGain();
+      const limNode = ctx.createDynamicsCompressor();
+      limNode.knee.value = 12;
+      limNode.ratio.value = 12;
+      limNode.attack.value = 0.008;
+      limNode.release.value = 0.14;
+      const limOut = ctx.createGain();
+      limIn.connect(limBoost);
+      limBoost.connect(limNode);
+      limNode.connect(limOut);
+      disposableNodes.push(limIn, limBoost, limNode, limOut);
+
+      const blocks = {
+        pitch: { in: pitchIn, out: pitchOut },
+        eq: { in: eqIn, out: eqOut },
+        comp: { in: compIn, out: compOut },
+        lofi: { in: lofiIn, out: lofiOut },
+        chorus: { in: chorusIn, out: chorusOut },
+        delay: { in: delayIn, out: delayOut },
+        reverb: { in: reverbIn, out: reverbOut },
+        limiter: { in: limIn, out: limOut }
+      };
+
+      function reconnect(order) {
+        inputNode.disconnect();
+        Object.values(blocks).forEach(b => b.out.disconnect());
+        let prev = inputNode;
+        const activeOrder = (order || DEFAULT_CHAIN_ORDER).filter(k => blocks[k]);
+        activeOrder.forEach(k => {
+          prev.connect(blocks[k].in);
+          prev = blocks[k].out;
+        });
+        prev.connect(masterGain);
+      }
+
+      function apply(newFx) {
+        masterGain.gain.setTargetAtTime(Math.min(1, Math.max(0, newFx.master)), ctx.currentTime, 0.02);
+
+        const pFx = newFx.pitch || { on: false, semitones: 0, mix: 1 };
+        const semi = Math.max(-12, Math.min(12, pFx.semitones || 0));
+        if (pFx.on && semi !== 0) {
+          const ratio = Math.pow(2, semi / 12);
+          const dir = ratio < 1 ? 1 : -1;
+          const rate = Math.abs(1 - ratio) / PITCH_WIN;
+          if (dir !== lastPitchDir) {
+            lastPitchDir = dir;
+            const buf = dir === 1 ? rampBufUp : rampBufDn;
+            pRampA.buffer = buf;
+            pRampB.buffer = buf;
+          }
+          pRampA.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.015);
+          pRampB.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.015);
+          pFadeSrcA.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.015);
+          pFadeSrcB.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.015);
+          const mix = Math.max(0, Math.min(1, pFx.mix ?? 1));
+          pitchDry.gain.setTargetAtTime(1 - mix, ctx.currentTime, 0.02);
+          pitchWet.gain.setTargetAtTime(mix, ctx.currentTime, 0.02);
+        } else {
+          pitchDry.gain.setTargetAtTime(1, ctx.currentTime, 0.02);
+          pitchWet.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+        }
+
+        eqLow.gain.setTargetAtTime(newFx.eq.on ? newFx.eq.low : 0, ctx.currentTime, 0.02);
+        eqMid.gain.setTargetAtTime(newFx.eq.on ? newFx.eq.mid : 0, ctx.currentTime, 0.02);
+        eqMid.frequency.setTargetAtTime(newFx.eq.midFreq || 1200, ctx.currentTime, 0.02);
+        eqHigh.gain.setTargetAtTime(newFx.eq.on ? newFx.eq.high : 0, ctx.currentTime, 0.02);
+
+        comp.threshold.setTargetAtTime(newFx.comp.on ? newFx.comp.threshold : 0, ctx.currentTime, 0.02);
+        comp.ratio.setTargetAtTime(newFx.comp.on ? newFx.comp.ratio : 1, ctx.currentTime, 0.02);
+        compMakeup.gain.setTargetAtTime(newFx.comp.on ? Math.pow(10, (newFx.comp.makeup || 0) / 20) : 1, ctx.currentTime, 0.02);
+
+        if (newFx.lofi.on) {
+          const depthCurve = Math.pow(Math.max(0, Math.min(1, newFx.lofi.depth)), 1.6);
+          const modAmt = depthCurve * 0.0026;
+          lofiDry.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+          lofiWet.gain.setTargetAtTime(1, ctx.currentTime, 0.02);
+          if (newFx.lofi.wave === 'random') {
+            lofiOscGain.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+            lofiRandGain.gain.setTargetAtTime(modAmt * 1.4, ctx.currentTime, 0.02);
+            lofiRandomSrc.playbackRate.setTargetAtTime(Math.max(0.2, newFx.lofi.rate), ctx.currentTime, 0.02);
+          } else {
+            lofiOsc.type = newFx.lofi.wave === 'triangle' ? 'triangle' : 'sine';
+            lofiOsc.frequency.setTargetAtTime(Math.max(0.1, newFx.lofi.rate), ctx.currentTime, 0.02);
+            lofiOscGain.gain.setTargetAtTime(modAmt, ctx.currentTime, 0.02);
+            lofiRandGain.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+          }
+          lofiFilter.frequency.setTargetAtTime(Math.max(3200, 9500 - depthCurve * 4200), ctx.currentTime, 0.02);
+        } else {
+          lofiDry.gain.setTargetAtTime(1, ctx.currentTime, 0.02);
+          lofiWet.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+          lofiOscGain.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+          lofiRandGain.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+        }
+
+        if (newFx.chorus.on) {
+          chorusOsc.frequency.setTargetAtTime(newFx.chorus.rate, ctx.currentTime, 0.02);
+          chorusOscGain.gain.setTargetAtTime(newFx.chorus.depth * 0.0045, ctx.currentTime, 0.02);
+          const mix = newFx.chorus.mix;
+          chorusDry.gain.setTargetAtTime(Math.cos(mix * Math.PI * 0.5), ctx.currentTime, 0.02);
+          chorusWet.gain.setTargetAtTime(Math.sin(mix * Math.PI * 0.5) * 0.85, ctx.currentTime, 0.02);
+        } else {
+          chorusDry.gain.setTargetAtTime(1, ctx.currentTime, 0.02);
+          chorusWet.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+        }
+
+        if (newFx.delay.on) {
+          const dt = getDelayTimeSeconds(newFx.delay);
+          delayNodeL.delayTime.setTargetAtTime(dt, ctx.currentTime, 0.03);
+          delayNodeR.delayTime.setTargetAtTime(dt, ctx.currentTime, 0.03);
+          const fb = Math.min(0.86, Math.max(0, newFx.delay.feedback));
+          if (newFx.delay.pingPong) {
+            delayFbSelf.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+            delayFbCross.gain.setTargetAtTime(1, ctx.currentTime, 0.02);
+            delayFbL.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+            delayFbR.gain.setTargetAtTime(fb, ctx.currentTime, 0.02);
+          } else {
+            delayFbSelf.gain.setTargetAtTime(1, ctx.currentTime, 0.02);
+            delayFbCross.gain.setTargetAtTime(1, ctx.currentTime, 0.02);
+            delayFbL.gain.setTargetAtTime(fb, ctx.currentTime, 0.02);
+            delayFbR.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+          }
+          const mix = newFx.delay.mix;
+          delayDry.gain.setTargetAtTime(Math.cos(mix * Math.PI * 0.5), ctx.currentTime, 0.02);
+          delayWet.gain.setTargetAtTime(Math.sin(mix * Math.PI * 0.5) * 0.85, ctx.currentTime, 0.02);
+        } else {
+          delayDry.gain.setTargetAtTime(1, ctx.currentTime, 0.02);
+          delayWet.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+          delayFbL.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+          delayFbR.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+        }
+
+        if (newFx.reverb.on) {
+          if (Math.abs(newFx.reverb.decay - lastDecay) > 0.15) {
+            lastDecay = newFx.reverb.decay;
+            convolver.buffer = createReverbImpulse(ctx, lastDecay);
+          }
+          const mix = newFx.reverb.mix;
+          reverbDry.gain.setTargetAtTime(Math.cos(mix * Math.PI * 0.5), ctx.currentTime, 0.02);
+          reverbWet.gain.setTargetAtTime(Math.sin(mix * Math.PI * 0.5) * 0.9, ctx.currentTime, 0.02);
+        } else {
+          reverbDry.gain.setTargetAtTime(1, ctx.currentTime, 0.02);
+          reverbWet.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+        }
+
+        if (newFx.limiter.on) {
+          limBoost.gain.setTargetAtTime(Math.pow(10, (newFx.limiter.boost || 0) / 20), ctx.currentTime, 0.02);
+          limNode.threshold.setTargetAtTime(newFx.limiter.ceiling ?? -1.0, ctx.currentTime, 0.02);
+        } else {
+          limBoost.gain.setTargetAtTime(1, ctx.currentTime, 0.02);
+          limNode.threshold.setTargetAtTime(0, ctx.currentTime, 0.02);
+        }
+      }
+
+      function dispose() {
+        stoppableSources.forEach(s => {
+          try { s.stop(); } catch (e) {}
+          try { s.disconnect(); } catch (e) {}
+        });
+        disposableNodes.forEach(n => {
+          try { n.disconnect(); } catch (e) {}
+        });
+      }
+
+      reconnect(fx.chainOrder);
+      apply(fx);
+
+      return { inputNode, outputNode: masterGain, reconnect, apply, dispose };
+    }
+
+    // ====== ИНТЕРФЕЙС ПЛИТОК И ЦЕПОЧКИ ======
+    const fxCardMap = {
+      gate: () => document.getElementById('cardGate'),
+      pitch: () => document.getElementById('cardPitch'),
+      eq: () => document.getElementById('cardEq'),
+      comp: () => document.getElementById('cardComp'),
+      lofi: () => document.getElementById('cardLofi'),
+      chorus: () => document.getElementById('cardChorus'),
+      delay: () => document.getElementById('cardDelay'),
+      reverb: () => document.getElementById('cardReverb'),
+      limiter: () => document.getElementById('cardLimiter')
+    };
+
+    function renderSignalFlowBar() {
+      const bar = document.getElementById('signalFlowBar');
+      bar.innerHTML = '';
+      currentFx.chainOrder.forEach((key, idx) => {
+        const isOn = currentFx[key] && currentFx[key].on;
+        const chip = document.createElement('button');
+        chip.className = `px-2 py-0.5 rounded-full font-semibold transition ${isOn ? 'bg-orange-400 text-white shadow-sm' : 'bg-white/80 text-stone-500 border border-orange-200/70'}`;
+        chip.textContent = FX_LABELS[key] || key;
+        chip.addEventListener('click', () => {
+          selectedFxKey = selectedFxKey === key ? null : key;
+          renderChainOrderUI();
+        });
+        bar.appendChild(chip);
+        if (idx < currentFx.chainOrder.length - 1) {
+          const arrow = document.createElement('span');
+          arrow.className = 'text-orange-300 font-bold';
+          arrow.textContent = '→';
+          bar.appendChild(arrow);
+        }
+      });
+    }
+
+    function moveFxInOrder(fromKey, toKey) {
+      const order = [...currentFx.chainOrder];
+      const fromIdx = order.indexOf(fromKey);
+      const toIdx = order.indexOf(toKey);
+      if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+      order.splice(fromIdx, 1);
+      order.splice(toIdx, 0, fromKey);
+      currentFx.chainOrder = order;
+      if (fxGraph) fxGraph.reconnect(order);
+      saveActiveFxDebounced();
+      renderChainOrderUI();
+    }
+
+    function shiftFx(key, delta) {
+      const order = [...currentFx.chainOrder];
+      const idx = order.indexOf(key);
+      const target = idx + delta;
+      if (idx === -1 || target < 0 || target >= order.length) return;
+      [order[idx], order[target]] = [order[target], order[idx]];
+      currentFx.chainOrder = order;
+      if (fxGraph) fxGraph.reconnect(order);
+      saveActiveFxDebounced();
+      renderChainOrderUI();
+    }
+
+    function renderChainOrderUI() {
+      renderSignalFlowBar();
+      const tilesGrid = document.getElementById('fxTilesGrid');
+      const drawer = document.getElementById('fxDetailDrawer');
+      const hiddenPool = document.getElementById('fxGrid');
+
+      Object.values(fxCardMap).forEach(fn => {
+        const c = fn();
+        if (c && c.parentElement !== hiddenPool) hiddenPool.appendChild(c);
+      });
+
+      tilesGrid.innerHTML = '';
+      currentFx.chainOrder.forEach((key, idx) => {
+        const isOn = currentFx[key] && currentFx[key].on;
+        const isSelected = selectedFxKey === key;
+        const tile = document.createElement('div');
+        tile.draggable = true;
+        tile.dataset.fxKey = key;
+        tile.className = `fx-tile glass-card rounded-2xl p-3 flex flex-col justify-between gap-2.5 border ${isSelected ? 'tile-selected' : 'border-orange-200/80'}`;
+        tile.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <span class="flex items-center gap-1.5 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full ${FX_DOT_COLORS[key] || 'bg-orange-400'} shrink-0"></span>
+              <span class="text-[10px] font-mono text-stone-400">#${idx + 1}</span>
+            </span>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0" title="Включить/выключить">
+              <input type="checkbox" class="sr-only peer tile-toggle" ${isOn ? 'checked' : ''}>
+              <div class="toggle-track toggle-sm tg-orange w-8 h-4 bg-stone-200 rounded-full"></div>
+            </label>
+          </div>
+          <div class="flex items-end justify-between gap-1">
+            <span class="font-bold text-xs text-stone-800 truncate">${FX_LABELS[key] || key}</span>
+            <span class="text-[10px] font-semibold ${isOn ? 'text-orange-600' : 'text-stone-400'}">${isSelected ? '▼' : (isOn ? 'ON' : 'OFF')}</span>
+          </div>
+        `;
+
+        tile.addEventListener('click', e => {
+          if (e.target.closest('label') || e.target.classList.contains('tile-toggle')) return;
+          selectedFxKey = selectedFxKey === key ? null : key;
+          renderChainOrderUI();
+        });
+
+        tile.querySelector('.tile-toggle').addEventListener('change', e => {
+          e.stopPropagation();
+          currentFx[key].on = e.target.checked;
+          syncControlsFromFx();
+          applyFxChange();
+        });
+
+        tile.addEventListener('dragstart', e => {
+          draggedFxKey = key;
+          tile.classList.add('tile-dragging');
+          e.dataTransfer.effectAllowed = 'move';
+        });
+        tile.addEventListener('dragend', () => {
+          draggedFxKey = null;
+          tile.classList.remove('tile-dragging');
+          document.querySelectorAll('.fx-tile').forEach(el => el.classList.remove('tile-drag-over'));
+        });
+        tile.addEventListener('dragover', e => {
+          e.preventDefault();
+          if (draggedFxKey && draggedFxKey !== key) tile.classList.add('tile-drag-over');
+        });
+        tile.addEventListener('dragleave', () => tile.classList.remove('tile-drag-over'));
+        tile.addEventListener('drop', e => {
+          e.preventDefault();
+          tile.classList.remove('tile-drag-over');
+          if (draggedFxKey && draggedFxKey !== key) moveFxInOrder(draggedFxKey, key);
+        });
+
+        tilesGrid.appendChild(tile);
+      });
+
+      if (selectedFxKey && fxCardMap[selectedFxKey]) {
+        const card = fxCardMap[selectedFxKey]();
+        drawer.innerHTML = '';
+        drawer.appendChild(card);
+        drawer.classList.remove('hidden');
+      } else {
+        drawer.classList.add('hidden');
+      }
+    }
+
+    function syncControlsFromFx() {
+      const fx = currentFx;
+      document.getElementById('fxMaster').value = fx.master;
+
+      document.getElementById('fxGateOn').checked = fx.gate.on;
+      document.getElementById('fxGateThresh').value = fx.gate.threshold;
+      document.getElementById('valGateThresh').textContent = `${fx.gate.threshold} dB`;
+      document.getElementById('fxGateRelease').value = fx.gate.release;
+      document.getElementById('valGateRelease').textContent = `${fx.gate.release} ms`;
+
+      const semi = fx.pitch.semitones || 0;
+      const tuningNotes = { '-2': 'Std D', '-1': 'Std Eb', '0': 'Std E', '1': 'Std F', '2': 'Std F#' };
+      document.getElementById('fxPitchOn').checked = fx.pitch.on;
+      document.getElementById('fxPitchSemi').value = semi;
+      document.getElementById('valPitchSemi').textContent = `${semi > 0 ? '+' : ''}${semi} st${tuningNotes[String(semi)] ? ` (${tuningNotes[String(semi)]})` : ''}`;
+      document.getElementById('fxPitchMix').value = fx.pitch.mix;
+      document.getElementById('valPitchMix').textContent = `${Math.round(fx.pitch.mix * 100)}%`;
+      document.querySelectorAll('.pitch-preset-btn').forEach(btn => {
+        const active = parseInt(btn.dataset.semi, 10) === semi;
+        btn.className = active
+          ? 'pitch-preset-btn py-1 rounded-lg bg-orange-400 text-white font-mono text-[10px] font-bold transition'
+          : 'pitch-preset-btn py-1 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-600 font-mono text-[10px] font-bold transition';
+      });
+
+      document.getElementById('fxEqOn').checked = fx.eq.on;
+      document.getElementById('fxEqLow').value = fx.eq.low;
+      document.getElementById('valEqLow').textContent = `${fx.eq.low > 0 ? '+' : ''}${fx.eq.low} dB`;
+      document.getElementById('fxEqMid').value = fx.eq.mid;
+      document.getElementById('valEqMid').textContent = `${fx.eq.mid > 0 ? '+' : ''}${fx.eq.mid} dB`;
+      document.getElementById('fxEqMidFreq').value = fx.eq.midFreq;
+      document.getElementById('valEqMidFreq').textContent = `${fx.eq.midFreq} Hz`;
+      document.getElementById('fxEqHigh').value = fx.eq.high;
+      document.getElementById('valEqHigh').textContent = `${fx.eq.high > 0 ? '+' : ''}${fx.eq.high} dB`;
+
+      document.getElementById('fxCompOn').checked = fx.comp.on;
+      document.getElementById('fxCompThresh').value = fx.comp.threshold;
+      document.getElementById('valCompThresh').textContent = `${fx.comp.threshold} dB`;
+      document.getElementById('fxCompRatio').value = fx.comp.ratio;
+      document.getElementById('valCompRatio').textContent = `${fx.comp.ratio}:1`;
+      document.getElementById('fxCompMakeup').value = fx.comp.makeup;
+      document.getElementById('valCompMakeup').textContent = `+${fx.comp.makeup} dB`;
+
+      document.getElementById('fxLofiOn').checked = fx.lofi.on;
+      document.getElementById('fxLofiRate').value = fx.lofi.rate;
+      document.getElementById('valLofiRate').textContent = `${Number(fx.lofi.rate).toFixed(2)} Hz`;
+      document.getElementById('fxLofiDepth').value = fx.lofi.depth;
+      document.getElementById('valLofiDepth').textContent = `${Math.round(fx.lofi.depth * 100)}%`;
+      document.querySelectorAll('.lofi-wave-btn').forEach(btn => {
+        const active = btn.dataset.wave === fx.lofi.wave;
+        btn.className = active
+          ? 'lofi-wave-btn py-1 rounded-md bg-pink-500 text-white font-bold text-[11px] transition'
+          : 'lofi-wave-btn py-1 rounded-md text-slate-600 font-semibold text-[11px] transition';
+      });
+
+      document.getElementById('fxChorusOn').checked = fx.chorus.on;
+      document.getElementById('fxChorusRate').value = fx.chorus.rate;
+      document.getElementById('valChorusRate').textContent = `${Number(fx.chorus.rate).toFixed(1)} Hz`;
+      document.getElementById('fxChorusDepth').value = fx.chorus.depth;
+      document.getElementById('valChorusDepth').textContent = `${Math.round(fx.chorus.depth * 100)}%`;
+      document.getElementById('fxChorusMix').value = fx.chorus.mix;
+      document.getElementById('valChorusMix').textContent = `${Math.round(fx.chorus.mix * 100)}%`;
+
+      document.getElementById('fxDelayOn').checked = fx.delay.on;
+      document.getElementById('fxDelayBpm').value = fx.delay.bpm;
+      document.getElementById('fxDelayBpmNum').value = fx.delay.bpm;
+      document.getElementById('fxDelayTimeMs').value = fx.delay.timeMs;
+      document.getElementById('valDelayFreeMs').textContent = `${fx.delay.timeMs} ms`;
+      document.getElementById('valDelayMs').textContent = `${Math.round(getDelayTimeSeconds(fx.delay) * 1000)} ms`;
+      document.getElementById('fxDelayFeedback').value = fx.delay.feedback;
+      document.getElementById('valDelayFeedback').textContent = `${Math.round(fx.delay.feedback * 100)}%`;
+      document.getElementById('fxDelayMix').value = fx.delay.mix;
+      document.getElementById('valDelayMix').textContent = `${Math.round(fx.delay.mix * 100)}%`;
+
+      const isFree = fx.delay.mode === 'free';
+      document.getElementById('delaySyncControls').classList.toggle('hidden', isFree);
+      document.getElementById('delayFreeControls').classList.toggle('hidden', !isFree);
+      document.getElementById('btnDelayModeSync').className = !isFree
+        ? 'py-1 rounded-md bg-amber-500 text-white font-bold text-[11px] transition'
+        : 'py-1 rounded-md text-slate-600 font-semibold text-[11px] hover:text-slate-900 transition';
+      document.getElementById('btnDelayModeFree').className = isFree
+        ? 'py-1 rounded-md bg-amber-500 text-white font-bold text-[11px] transition'
+        : 'py-1 rounded-md text-slate-600 font-semibold text-[11px] hover:text-slate-900 transition';
+
+      document.getElementById('btnDelayPingPong').className = fx.delay.pingPong
+        ? 'px-2.5 py-1.5 rounded-lg bg-amber-500 text-white border border-amber-500 font-bold text-[11px] transition'
+        : 'px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 font-bold text-[11px] hover:bg-amber-50 transition';
+
+      document.querySelectorAll('.div-btn').forEach(btn => {
+        const active = btn.dataset.div === fx.delay.div;
+        btn.className = active
+          ? 'div-btn py-1.5 rounded-lg bg-amber-500 text-white font-bold font-mono text-[11px] transition'
+          : 'div-btn py-1.5 rounded-lg bg-slate-100 text-slate-600 font-mono text-[11px] hover:bg-slate-200 transition';
+      });
+
+      document.getElementById('fxReverbOn').checked = fx.reverb.on;
+      document.getElementById('fxReverbDecay').value = fx.reverb.decay;
+      document.getElementById('valReverbDecay').textContent = `${Number(fx.reverb.decay).toFixed(1)} s`;
+      document.getElementById('fxReverbMix').value = fx.reverb.mix;
+      document.getElementById('valReverbMix').textContent = `${Math.round(fx.reverb.mix * 100)}%`;
+
+      document.getElementById('fxLimiterOn').checked = fx.limiter.on;
+      document.getElementById('fxLimBoost').value = fx.limiter.boost;
+      document.getElementById('valLimBoost').textContent = `+${Number(fx.limiter.boost).toFixed(1)} dB`;
+      document.getElementById('fxLimCeiling').value = fx.limiter.ceiling;
+      document.getElementById('valLimCeiling').textContent = `${Number(fx.limiter.ceiling).toFixed(1)} dB`;
+    }
+
+    function applyFxChange() {
+      if (fxGraph) fxGraph.apply(currentFx);
+      saveActiveFxDebounced();
+      renderChainOrderUI();
+    }
+
+    // ====== БИБЛИОТЕКА ЗАПИСЕЙ И ДОРОЖКИ ======
+    function hasAnyFxEnabled(fx) {
+      if (!fx) return false;
+      return !!(fx.gate?.on || fx.pitch?.on || fx.eq?.on || fx.comp?.on || fx.lofi?.on || fx.chorus?.on || fx.delay?.on || fx.reverb?.on || (fx.limiter?.on && ((fx.limiter?.boost || 0) > 0 || (fx.limiter?.ceiling ?? -1) < -0.5)));
+    }
+
+    function drawMiniWave(canvas, buffer, totalDur = null, offsetMs = 0) {
+      if (!canvas || !buffer) return;
+      const w = canvas.clientWidth || 220;
+      const h = canvas.clientHeight || 44;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      const ctx2d = canvas.getContext('2d');
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx2d.clearRect(0, 0, w, h);
+
+      const offsetSec = Math.max(0, (offsetMs || 0) / 1000);
+      const effDur = Math.max(0.01, buffer.duration - offsetSec);
+      const timelineDur = Math.max(effDur, totalDur || effDur);
+      const drawW = Math.max(2, Math.floor((effDur / timelineDur) * w));
+
+      const data = buffer.getChannelData(0);
+      const startSample = Math.min(data.length, Math.floor(offsetSec * buffer.sampleRate));
+      const usableLen = Math.max(1, data.length - startSample);
+      const step = Math.max(1, Math.floor(usableLen / Math.max(1, drawW)));
+      const mid = h / 2;
+      const grad = ctx2d.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#fb923c');
+      grad.addColorStop(0.5, '#f43f5e');
+      grad.addColorStop(1, '#fb923c');
+      ctx2d.fillStyle = grad;
+      for (let x = 0; x < drawW; x += 2) {
+        let min = 1, max = -1;
+        const start = startSample + x * step;
+        for (let j = 0; j < step && start + j < data.length; j++) {
+          const v = data[start + j];
+          if (v < min) min = v;
+          if (v > max) max = v;
+        }
+        const barH = Math.max(2, (max - min) * mid * 0.9);
+        ctx2d.fillRect(x, mid - barH / 2, 1.5, barH);
+      }
+    }
+
+    function renderTracksUI() {
+      const list = document.getElementById('tracksList');
+      const badge = document.getElementById('trackCountBadge');
+      const tabBadge = document.getElementById('tracksCountTab');
+      const addBtn = document.getElementById('btnAddTrack');
+      const playMixBtn = document.getElementById('btnTracksPlay');
+      const count = activeTracksData.length;
+      const slotCount = Math.min(MAX_TRACKS, Math.max(4, count + (isRecording && isOverdubbing && activeRecordTrackIdx >= count ? 1 : 0)));
+      const totalDur = Math.max(5, getMaxTracksDuration(activeTracksData));
+
+      badge.textContent = `${count} / ${MAX_TRACKS}`;
+      if (tabBadge) tabBadge.textContent = String(count);
+
+      const overdubBar = document.getElementById('overdubStatusBar');
+      const overdubDot = document.getElementById('overdubStatusDot');
+      const overdubText = document.getElementById('overdubStatusText');
+      const overdubStopBtn = document.getElementById('btnOverdubStop');
+
+      if (isRecording && isOverdubbing) {
+        addBtn.disabled = false;
+        addBtn.textContent = '■ Стоп';
+        addBtn.className = 'px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-red-500 hover:from-rose-600 hover:to-red-600 text-white text-xs font-bold shadow-sm transition active:scale-95 recording-pulse';
+        if (overdubBar) {
+          overdubBar.classList.remove('hidden');
+          overdubBar.classList.add('flex');
+          overdubDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 recording-pulse shrink-0';
+          overdubText.textContent = `Запись: Дорожка ${(activeRecordTrackIdx ?? count) + 1}...`;
+          overdubStopBtn.classList.remove('hidden');
+        }
+      } else if (isSavingTrack) {
+        addBtn.disabled = true;
+        addBtn.textContent = 'Сохранение...';
+        addBtn.className = 'px-3.5 py-1.5 rounded-xl bg-amber-400 text-white text-xs font-bold shadow-sm opacity-80 cursor-not-allowed';
+        if (overdubBar) {
+          overdubBar.classList.remove('hidden');
+          overdubBar.classList.add('flex');
+          overdubDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0';
+          overdubText.textContent = 'Сохранение новой дорожки...';
+          overdubStopBtn.classList.add('hidden');
+        }
+      } else {
+        addBtn.disabled = count >= MAX_TRACKS || isRecording;
+        addBtn.textContent = count === 0 ? '+ Записать 1-ю' : '+ Записать поверх';
+        addBtn.className = 'px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-orange-400 to-rose-400 hover:from-orange-500 hover:to-rose-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm transition active:scale-95';
+        if (overdubBar) {
+          overdubBar.classList.add('hidden');
+          overdubBar.classList.remove('flex');
+        }
+      }
+
+      if (playMixBtn) {
+        playMixBtn.disabled = !count || isRecording || isSavingTrack;
+        playMixBtn.textContent = isPlaying ? '■ Стоп' : '▶ Слушать микс';
+      }
+
+      list.innerHTML = '';
+      liveRecCanvas = null;
+
+      for (let idx = 0; idx < slotCount; idx++) {
+        const t = activeTracksData[idx] || null;
+        const isRecThis = isRecording && isOverdubbing && activeRecordTrackIdx === idx;
+        const isCustomFx = t && t.fx && hasAnyFxEnabled(t.fx);
+        const row = document.createElement('div');
+        row.className = `grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 rounded-xl border transition text-xs ${
+          isRecThis
+            ? 'bg-rose-50/90 border-rose-300 shadow-sm'
+            : t
+              ? 'bg-white/90 border-orange-200/80 shadow-sm'
+              : 'bg-orange-50/40 border-dashed border-orange-200/80'
+        }`;
+
+        if (t) {
+          row.innerHTML = `
+            <div class="sm:col-span-4 flex flex-col justify-between gap-1.5 min-w-0">
+              <div class="flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-600 shrink-0">#${idx + 1}</span>
+                  <span class="font-bold text-stone-800 truncate">${t.name}</span>
+                </div>
+                <span class="text-[10px] font-mono text-stone-400 shrink-0">${formatTimeTenths(t.duration || (t.buffer ? t.buffer.duration : 0))}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1">
+                <button class="track-rec px-2 py-1 rounded-lg text-[10px] font-bold transition ${isRecThis ? 'bg-rose-500 text-white recording-pulse' : 'bg-rose-100 hover:bg-rose-200 text-rose-700'}" title="Перезаписать эту дорожку">${isRecThis ? '■ Стоп' : '● REC'}</button>
+                <button class="track-mute px-2 py-1 rounded-lg text-[10px] font-bold ${t.muted ? 'bg-rose-500 text-white' : 'bg-stone-100 text-stone-600'}">M</button>
+                <button class="track-solo px-2 py-1 rounded-lg text-[10px] font-bold ${t.solo ? 'bg-amber-400 text-stone-900' : 'bg-stone-100 text-stone-600'}">S</button>
+                <button class="track-fx px-2 py-1 rounded-lg text-[10px] font-bold transition ${isCustomFx ? 'bg-orange-400 text-white shadow-sm' : 'bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200'}">FX${isCustomFx ? '•' : ''}</button>
+                <button class="track-del px-1.5 py-1 rounded-lg text-[10px] font-bold bg-stone-100 hover:bg-rose-100 text-stone-500 hover:text-rose-600 ml-auto" title="Удалить дорожку">✕</button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] text-stone-400">Vol</span>
+                <input type="range" min="0" max="1.2" step="0.02" value="${t.volume ?? 1}" class="w-full track-vol">
+              </div>
+            </div>
+            <div class="sm:col-span-8 relative h-14 sm:h-full min-h-[54px] rounded-lg bg-gradient-to-b from-orange-50/80 to-rose-50/50 border border-orange-200/70 overflow-hidden cursor-pointer">
+              <canvas class="track-mini-wave w-full h-full block"></canvas>
+              <div class="track-playhead absolute top-0 bottom-0 w-0.5 bg-orange-500 shadow-[0_0_6px_rgba(249,115,22,0.8)] pointer-events-none hidden"></div>
+            </div>
+          `;
+
+          row.querySelector('.track-rec').addEventListener('click', () => {
+            if (isRecording) stopRecording();
+            else startRecording(true, idx);
+          });
+          row.querySelector('.track-vol').addEventListener('input', async e => {
+            t.volume = parseFloat(e.target.value);
+            const rec = recordings.find(r => r.id === activeId);
+            if (rec && rec.tracks && rec.tracks[idx]) {
+              rec.tracks[idx].volume = t.volume;
+              try { await dbPut(rec); } catch (err) {}
+            }
+          });
+          row.querySelector('.track-fx').addEventListener('click', () => {
+            editingTrackIdx = idx;
+            if (!t.fx) t.fx = createDefaultFx();
+            currentFx = normalizeFx(t.fx);
+            document.getElementById('editingTrackName').textContent = t.name;
+            document.getElementById('editingTrackBanner').classList.remove('hidden');
+            syncControlsFromFx();
+            renderChainOrderUI();
+            switchMainTab('studio');
+            showToast(`Редактирование эффектов: ${t.name}`);
+          });
+          row.querySelector('.track-mute').addEventListener('click', () => {
+            t.muted = !t.muted;
+            renderTracksUI();
+            if (isPlaying) startPlayback(playOffsetSec);
+          });
+          row.querySelector('.track-solo').addEventListener('click', () => {
+            t.solo = !t.solo;
+            renderTracksUI();
+            if (isPlaying) startPlayback(playOffsetSec);
+          });
+          row.querySelector('.track-del').addEventListener('click', async () => {
+            const rec = recordings.find(r => r.id === activeId);
+            if (!rec) return;
+            if (activeTracksData.length <= 1) {
+              showToast('Нельзя удалить единственную дорожку (удалите запись слева)');
+              return;
+            }
+            if (editingTrackIdx === idx) {
+              editingTrackIdx = null;
+              document.getElementById('editingTrackBanner').classList.add('hidden');
+            }
+            activeTracksData.splice(idx, 1);
+            if (rec.tracks) rec.tracks.splice(idx, 1);
+            activeAudioBuffer = activeTracksData[0] ? activeTracksData[0].buffer : null;
+            playDurationSec = getMaxTracksDuration(activeTracksData);
+            drawStaticWave(activeAudioBuffer);
+            updatePlayheadUI(0);
+            renderTracksUI();
+            try { await dbPut(rec); } catch (err) {}
+          });
+
+          const c = row.querySelector('.track-mini-wave');
+          if (isRecThis) {
+            liveRecCanvas = c;
+          } else if (t.buffer) {
+            drawMiniWave(c, t.buffer, totalDur, t.offsetMs || 0);
+          }
+          c.parentElement.addEventListener('click', e => {
+            if (isRecording || !activeTracksData.length) return;
+            const rect = c.parentElement.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+            seekTo(ratio * totalDur);
+          });
+        } else {
+          row.innerHTML = `
+            <div class="sm:col-span-4 flex items-center justify-between gap-2 min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-stone-200/80 text-stone-500 shrink-0">#${idx + 1}</span>
+                <span class="font-semibold text-stone-500 truncate">Дорожка ${idx + 1}</span>
+              </div>
+              <button class="track-rec px-2.5 py-1 rounded-lg text-[10px] font-bold transition ${isRecThis ? 'bg-rose-500 text-white recording-pulse' : 'bg-rose-500/90 hover:bg-rose-600 text-white shadow-sm'}">${isRecThis ? '■ Стоп' : '● REC'}</button>
+            </div>
+            <div class="sm:col-span-8 relative h-12 rounded-lg bg-white/50 border border-dashed border-orange-200/80 overflow-hidden flex items-center justify-center">
+              <canvas class="track-mini-wave w-full h-full block ${isRecThis ? '' : 'hidden'}"></canvas>
+              <span class="text-[10px] text-stone-400 ${isRecThis ? 'hidden' : ''}">Нажмите ● REC для записи этой дорожки</span>
+              <div class="track-playhead absolute top-0 bottom-0 w-0.5 bg-orange-500 shadow-[0_0_6px_rgba(249,115,22,0.8)] pointer-events-none hidden"></div>
+            </div>
+          `;
+          row.querySelector('.track-rec').addEventListener('click', () => {
+            if (isRecording) stopRecording();
+            else startRecording(activeTracksData.length > 0 && !!activeId, idx);
+          });
+          if (isRecThis) {
+            liveRecCanvas = row.querySelector('.track-mini-wave');
+          }
+        }
+
+        list.appendChild(row);
+      }
+
+      if (isPlaying || activeTracksData.length) {
+        updatePlayheadUI(playOffsetSec);
+      }
+    }
+
+    function renderLibrary() {
+      const list = document.getElementById('recordingsList');
+      document.getElementById('libCount').textContent = String(recordings.length);
+      document.getElementById('libCountMobile').textContent = String(recordings.length);
+
+      if (!recordings.length) {
+        list.innerHTML = `<div class="text-center py-8 text-xs text-stone-400">Пока нет записей.<br>Нажмите <span class="font-semibold text-rose-500">Запись</span>, чтобы начать.</div>`;
+        return;
+      }
+
+      list.innerHTML = '';
+      recordings.forEach(rec => {
+        const isActive = rec.id === activeId;
+        const isThisPlaying = isActive && isPlaying;
+        const trackCount = rec.tracks ? rec.tracks.length : 1;
+        const item = document.createElement('div');
+        item.className = `p-3 rounded-xl border transition cursor-pointer flex flex-col gap-2 ${isActive ? 'bg-orange-50/90 border-orange-300 shadow-sm' : 'bg-white/75 border-orange-100 hover:border-orange-200'}`;
+        item.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-xs text-stone-800 truncate">${rec.name}</div>
+              <div class="text-[10px] font-mono text-stone-500">${formatTimeTenths(rec.duration || 0)} • ${trackCount} дор.</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button class="btn-rename w-6 h-6 rounded-lg bg-stone-100 hover:bg-orange-100 text-stone-500 text-[10px] flex items-center justify-center" title="Переименовать">✎</button>
+              <button class="btn-delete w-6 h-6 rounded-lg bg-stone-100 hover:bg-rose-100 text-stone-500 hover:text-rose-600 text-[10px] flex items-center justify-center" title="Удалить">✕</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button class="btn-item-play flex-1 py-1.5 rounded-lg text-[11px] font-bold transition ${isThisPlaying ? 'bg-amber-500 text-white' : 'bg-emerald-500/90 hover:bg-emerald-600 text-white'}">
+              ${isThisPlaying ? '■ Стоп' : '▶ Слушать'}
+            </button>
+            <button class="btn-item-wav px-2.5 py-1.5 rounded-lg bg-orange-100 hover:bg-orange-200 text-orange-800 text-[10px] font-bold transition">WAV</button>
+            <button class="btn-item-mp3 px-2.5 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 text-[10px] font-bold transition">MP3</button>
+          </div>
+        `;
+
+        item.addEventListener('click', e => {
+          if (e.target.closest('button')) return;
+          selectRecording(rec.id);
+        });
+        item.querySelector('.btn-rename').addEventListener('click', () => openRenameModal(rec.id));
+        item.querySelector('.btn-delete').addEventListener('click', () => deleteRecording(rec.id));
+        item.querySelector('.btn-item-play').addEventListener('click', async () => {
+          if (isThisPlaying) { stopPlayback(true); return; }
+          if (activeId !== rec.id) await selectRecording(rec.id);
+          startPlayback(0);
+        });
+        item.querySelector('.btn-item-wav').addEventListener('click', async () => {
+          if (activeId !== rec.id) await selectRecording(rec.id);
+          exportWav();
+        });
+        item.querySelector('.btn-item-mp3').addEventListener('click', async () => {
+          if (activeId !== rec.id) await selectRecording(rec.id);
+          exportMp3();
+        });
+        list.appendChild(item);
+      });
+    }
+
+    async function selectRecording(id) {
+      stopPlayback(false);
+      const rec = recordings.find(r => r.id === id);
+      if (!rec) return;
+      activeId = id;
+      currentFx = normalizeFx(rec.fx);
+      syncControlsFromFx();
+      renderChainOrderUI();
+
+      const ctx = ensureAudioContext();
+      activeTracksData = [];
+
+      try {
+        if (rec.tracks && rec.tracks.length) {
+          for (const tr of rec.tracks) {
+            const arr = await tr.blob.arrayBuffer();
+            const buf = await ctx.decodeAudioData(arr.slice(0));
+            activeTracksData.push({
+              id: tr.id,
+              name: tr.name,
+              duration: buf.duration,
+              volume: tr.volume ?? 1,
+              muted: !!tr.muted,
+              solo: !!tr.solo,
+              offsetMs: tr.offsetMs || 0,
+              fx: tr.fx ? normalizeFx(tr.fx) : null,
+              buffer: buf
+            });
+          }
+        } else if (rec.blob) {
+          const arr = await rec.blob.arrayBuffer();
+          const buf = await ctx.decodeAudioData(arr.slice(0));
+          activeTracksData.push({
+            id: 't1',
+            name: 'Дорожка 1',
+            duration: buf.duration,
+            volume: 1,
+            muted: false,
+            solo: false,
+            offsetMs: 0,
+            fx: null,
+            buffer: buf
+          });
+        }
+      } catch (e) {
+        showRecordError('Не удалось декодировать запись: ' + (e.message || e));
+        return;
+      }
+
+      editingTrackIdx = null;
+      document.getElementById('editingTrackBanner').classList.add('hidden');
+      activeAudioBuffer = activeTracksData[0] ? activeTracksData[0].buffer : null;
+      const maxDur = getMaxTracksDuration(activeTracksData);
+      playDurationSec = maxDur;
+      playOffsetSec = 0;
+
+      document.getElementById('activeTrackTitle').textContent = rec.name;
+      document.getElementById('activeTrackMeta').textContent = `${formatTimeTenths(maxDur)} • ${activeTracksData.length} дор.`;
+      document.getElementById('btnPlay').disabled = !activeAudioBuffer;
+      document.getElementById('btnExportWav').disabled = !activeAudioBuffer;
+      document.getElementById('btnExportMp3').disabled = !activeAudioBuffer;
+      drawStaticWave(activeAudioBuffer);
+      updatePlayheadUI(0);
+      renderTracksUI();
+      renderLibrary();
+    }
+
+    async function deleteRecording(id) {
+      if (activeId === id) {
+        stopPlayback(false);
+        activeId = null;
+        activeAudioBuffer = null;
+        activeTracksData = [];
+        playDurationSec = 0;
+        document.getElementById('activeTrackTitle').textContent = 'Выберите запись или запишите новую';
+        document.getElementById('activeTrackMeta').textContent = '00:00.0';
+        document.getElementById('btnPlay').disabled = true;
+        document.getElementById('btnExportWav').disabled = true;
+        document.getElementById('btnExportMp3').disabled = true;
+        drawStaticWave(null);
+        updatePlayheadUI(0);
+        renderTracksUI();
+      }
+      recordings = recordings.filter(r => r.id !== id);
+      try { await dbDelete(id); } catch (e) {}
+      renderLibrary();
+      showToast('Запись удалена');
+    }
+
+    function openRenameModal(id) {
+      const rec = recordings.find(r => r.id === id);
+      if (!rec) return;
+      renameTargetId = id;
+      const modal = document.getElementById('renameModal');
+      const input = document.getElementById('renameInput');
+      input.value = rec.name;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeRenameModal() {
+      renameTargetId = null;
+      const modal = document.getElementById('renameModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function saveRename() {
+      if (!renameTargetId) return;
+      const rec = recordings.find(r => r.id === renameTargetId);
+      const val = document.getElementById('renameInput').value.trim();
+      if (rec && val) {
+        rec.name = val;
+        try { await dbPut(rec); } catch (e) {}
+        if (activeId === rec.id) document.getElementById('activeTrackTitle').textContent = val;
+        renderLibrary();
+      }
+      closeRenameModal();
+    }
+
+    // ====== ЗАПИСЬ С МИКРОФОНА ======
+    function startOverdubPlayback(ctx) {
+      stopOverdubPlayback();
+      const anySolo = activeTracksData.some(t => t.solo);
+      const tracks = activeTracksData.filter((t, idx) => idx !== activeRecordTrackIdx && (anySolo ? t.solo : !t.muted) && t.buffer);
+      tracks.forEach(t => {
+        const src = ctx.createBufferSource();
+        src.buffer = t.buffer;
+        const g = ctx.createGain();
+        g.gain.value = (t.volume ?? 1) * 0.85;
+        src.connect(g);
+        g.connect(ctx.destination);
+        const startOffset = Math.max(0, (t.offsetMs || 0) / 1000);
+        if (startOffset < t.buffer.duration) {
+          src.start(0, startOffset);
+          overdubSources.push({ src, g });
+        }
+      });
+    }
+
+    function stopOverdubPlayback() {
+      overdubSources.forEach(o => {
+        try { o.src.stop(); } catch (e) {}
+        try { o.src.disconnect(); } catch (e) {}
+        try { o.g.disconnect(); } catch (e) {}
+      });
+      overdubSources = [];
+    }
+
+    async function startRecording(overdub = false, targetTrackIdx = null) {
+      showRecordError('');
+      stopPlayback(false);
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showRecordError('Браузер не поддерживает запись с микрофона (getUserMedia). Откройте страницу по HTTPS или локально.');
+        return;
+      }
+
+      isOverdubbing = overdub && !!activeId && (targetTrackIdx !== null || activeTracksData.length < MAX_TRACKS);
+      activeRecordTrackIdx = isOverdubbing ? (targetTrackIdx !== null ? targetTrackIdx : activeTracksData.length) : 0;
+      liveRecPeaks = [];
+      const selectedMicId = document.getElementById('micSelect').value;
+
+      const audioConstraints = {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false
+      };
+      if (selectedMicId) {
+        audioConstraints.deviceId = { ideal: selectedMicId };
+      }
+
+      try {
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+        } catch (firstErr) {
+          mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
+      } catch (err) {
+        const msg = err && err.name === 'NotAllowedError'
+          ? 'Доступ к микрофону запрещён. Разрешите микрофон в настройках браузера.'
+          : `Ошибка доступа к микрофону: ${err.message || err.name || err}`;
+        showRecordError(msg);
+        isOverdubbing = false;
+        activeRecordTrackIdx = null;
+        renderTracksUI();
+        return;
+      }
+
+      refreshMicrophones();
+
+      const ctx = ensureAudioContext();
+      const micSource = ctx.createMediaStreamSource(mediaStream);
+      recAnalyser = ctx.createAnalyser();
+      recAnalyser.fftSize = 1024;
+      micSource.connect(recAnalyser);
+
+      recordedChunks = [];
+      let mimeType = '';
+      if (window.MediaRecorder) {
+        const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+        for (const c of candidates) {
+          if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c)) {
+            mimeType = c;
+            break;
+          }
+        }
+      }
+
+      try {
+        mediaRecorder = mimeType ? new MediaRecorder(mediaStream, { mimeType }) : new MediaRecorder(mediaStream);
+      } catch (e) {
+        showRecordError('Не удалось создать MediaRecorder: ' + (e.message || e));
+        mediaStream.getTracks().forEach(t => t.stop());
+        isOverdubbing = false;
+        activeRecordTrackIdx = null;
+        renderTracksUI();
+        return;
+      }
+
+      mediaRecorder.ondataavailable = e => {
+        if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = async () => {
+        stopOverdubPlayback();
+        try { micSource.disconnect(); } catch (e) {}
+        if (mediaStream) {
+          mediaStream.getTracks().forEach(t => t.stop());
+          mediaStream = null;
+        }
+        const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+        if (!blob.size) {
+          showRecordError('Запись получилась пустой. Попробуйте ещё раз.');
+          isSavingTrack = false;
+          isOverdubbing = false;
+          activeRecordTrackIdx = null;
+          renderTracksUI();
+          return;
+        }
+        await saveRecordedBlob(blob);
+      };
+
+      mediaRecorder.start();
+      if (isOverdubbing) startOverdubPlayback(ctx);
+
+      isRecording = true;
+      requestWakeLock();
+      recStartTime = Date.now();
+      document.getElementById('btnRecord').classList.add('recording-pulse');
+      document.getElementById('recBtnText').textContent = 'Стоп';
+      document.getElementById('btnPlay').disabled = true;
+      document.getElementById('statusBadge').textContent = isOverdubbing ? 'Овердаб...' : 'Запись...';
+      document.getElementById('statusBadge').className = 'px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 font-semibold';
+      renderTracksUI();
+
+      clearInterval(recTimerInterval);
+      recTimerInterval = setInterval(() => {
+        const sec = (Date.now() - recStartTime) / 1000;
+        const txt = formatTimeTenths(sec);
+        document.getElementById('timerDisplay').textContent = txt;
+        const odTimer = document.getElementById('overdubTimer');
+        if (odTimer) odTimer.textContent = txt;
+      }, 100);
+      drawLiveWave();
+    }
+
+    function stopRecording() {
+      if (!isRecording) return;
+      isRecording = false;
+      isSavingTrack = true;
+      releaseWakeLock();
+      clearInterval(recTimerInterval);
+      cancelAnimationFrame(recWaveRaf);
+      stopOverdubPlayback();
+
+      document.getElementById('btnRecord').classList.remove('recording-pulse');
+      document.getElementById('recBtnText').textContent = 'Запись';
+      document.getElementById('statusBadge').textContent = 'Сохранение...';
+      document.getElementById('statusBadge').className = 'px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 font-semibold';
+      renderTracksUI();
+
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        try { mediaRecorder.stop(); } catch (e) {
+          isSavingTrack = false;
+          isOverdubbing = false;
+          activeRecordTrackIdx = null;
+          renderTracksUI();
+        }
+      } else {
+        isSavingTrack = false;
+        isOverdubbing = false;
+        activeRecordTrackIdx = null;
+        renderTracksUI();
+      }
+    }
+
+    async function saveRecordedBlob(blob) {
+      const ctx = ensureAudioContext();
+      let buf = null;
+      try {
+        const arr = await blob.arrayBuffer();
+        buf = await ctx.decodeAudioData(arr.slice(0));
+      } catch (e) {
+        showRecordError('Не удалось обработать записанный файл: ' + (e.message || e));
+        document.getElementById('statusBadge').textContent = 'Ошибка';
+        isSavingTrack = false;
+        isOverdubbing = false;
+        activeRecordTrackIdx = null;
+        renderTracksUI();
+        return;
+      }
+
+      const btOffset = parseInt(document.getElementById('btLatencySlider').value, 10) || 0;
+
+      if (isOverdubbing && activeId) {
+        const rec = recordings.find(r => r.id === activeId);
+        if (rec) {
+          if (!rec.tracks) {
+            rec.tracks = [{ id: 't1', name: 'Дорожка 1', duration: rec.duration, volume: 1, muted: false, solo: false, offsetMs: 0, blob: rec.blob }];
+          }
+          const targetIdx = activeRecordTrackIdx !== null ? activeRecordTrackIdx : rec.tracks.length;
+          const isReplace = targetIdx < rec.tracks.length;
+          const num = targetIdx + 1;
+          const trackObj = {
+            id: isReplace ? rec.tracks[targetIdx].id : ('t_' + Date.now()),
+            name: `Дорожка ${num}`,
+            duration: buf.duration,
+            volume: isReplace ? (rec.tracks[targetIdx].volume ?? 1) : 1,
+            muted: false,
+            solo: false,
+            offsetMs: btOffset,
+            fx: isReplace ? rec.tracks[targetIdx].fx : null,
+            blob
+          };
+          if (isReplace) rec.tracks[targetIdx] = trackObj;
+          else rec.tracks.push(trackObj);
+
+          rec.duration = Math.max(rec.duration || 0, buf.duration);
+          await dbPut(rec);
+          isSavingTrack = false;
+          isOverdubbing = false;
+          activeRecordTrackIdx = null;
+          await selectRecording(rec.id);
+          showToast(isReplace ? `Дорожка ${num} перезаписана` : `Дорожка ${num} добавлена`);
+        }
+      } else {
+        const now = new Date();
+        const title = `Запись ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+        const newRec = {
+          id: 'rec_' + Date.now(),
+          name: title,
+          createdAt: Date.now(),
+          duration: buf.duration,
+          fx: JSON.parse(JSON.stringify(currentFx)),
+          tracks: [{
+            id: 't1',
+            name: 'Дорожка 1',
+            duration: buf.duration,
+            volume: 1,
+            muted: false,
+            solo: false,
+            offsetMs: 0,
+            blob
+          }]
+        };
+        await dbPut(newRec);
+        recordings.unshift(newRec);
+        isSavingTrack = false;
+        isOverdubbing = false;
+        activeRecordTrackIdx = null;
+        await selectRecording(newRec.id);
+        showToast('Запись сохранена');
+      }
+
+      isSavingTrack = false;
+      isOverdubbing = false;
+      activeRecordTrackIdx = null;
+      renderTracksUI();
+      document.getElementById('statusBadge').textContent = 'Готов';
+      document.getElementById('statusBadge').className = 'px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold';
+    }
+
+    // ====== ВОСПРОИЗВЕДЕНИЕ ======
+    function startPlayback(startAtSec = null) {
+      if (!activeTracksData.length && !activeAudioBuffer) return;
+      const ctx = ensureAudioContext();
+      const resumeOffset = startAtSec !== null ? startAtSec : playOffsetSec;
+      stopPlayback(true);
+
+      const mixBus = ctx.createGain();
+      mixBus.gain.value = 1;
+      fxGraph = buildEffectsGraph(ctx, currentFx);
+      mixBus.connect(fxGraph.inputNode);
+      fxGraph.outputNode.connect(ctx.destination);
+
+      const anySolo = activeTracksData.some(t => t.solo);
+      const tracksToPlay = activeTracksData.length
+        ? activeTracksData.filter(t => (anySolo ? t.solo : !t.muted) && t.buffer)
+        : [{ buffer: activeAudioBuffer, volume: 1, offsetMs: 0 }];
+
+      if (!tracksToPlay.length) {
+        showToast('Все дорожки заглушены (Mute)');
+        fxGraph.dispose();
+        fxGraph = null;
+        return;
+      }
+
+      playSources = [];
+      let maxDur = 0;
+      const gainNorm = tracksToPlay.length > 1 ? Math.min(1, 1 / Math.sqrt(tracksToPlay.length)) : 1;
+      const trackFxGraphs = [];
+
+      tracksToPlay.forEach(t => {
+        const useTrackFx = t.fx && hasAnyFxEnabled(t.fx);
+        const effFx = useTrackFx ? t.fx : null;
+        let bufToPlay = t.buffer;
+        if (effFx ? effFx.gate.on : currentFx.gate.on) {
+          const gSettings = effFx ? effFx.gate : currentFx.gate;
+          bufToPlay = applyNoiseGateToBuffer(ctx, t.buffer, gSettings.threshold, gSettings.release);
+        }
+        const btOffsetSec = Math.max(0, (t.offsetMs || 0) / 1000);
+        const effDur = Math.max(0, bufToPlay.duration - btOffsetSec);
+        if (effDur > maxDur) maxDur = effDur;
+
+        const targetStartInBuf = btOffsetSec + Math.max(0, resumeOffset);
+        if (targetStartInBuf >= bufToPlay.duration - 0.01) return;
+
+        const src = ctx.createBufferSource();
+        src.buffer = bufToPlay;
+        const g = ctx.createGain();
+        g.gain.value = (t.volume ?? 1) * gainNorm;
+        src.connect(g);
+        if (useTrackFx) {
+          const tfx = buildEffectsGraph(ctx, effFx);
+          g.connect(tfx.inputNode);
+          tfx.outputNode.connect(mixBus);
+          trackFxGraphs.push(tfx);
+        } else {
+          g.connect(mixBus);
+        }
+        src.start(0, targetStartInBuf);
+        playSources.push({ src, g, tfx: trackFxGraphs[trackFxGraphs.length - 1] || null });
+      });
+
+      playDurationSec = maxDur;
+      playOffsetSec = Math.max(0, Math.min(maxDur, resumeOffset));
+      if (!playSources.length || playOffsetSec >= maxDur - 0.02) {
+        playOffsetSec = 0;
+        fxGraph.dispose();
+        fxGraph = null;
+        updatePlayheadUI(0);
+        return;
+      }
+
+      playSource = playSources[0].src;
+      isPlaying = true;
+      playStartTime = ctx.currentTime - playOffsetSec;
+      document.getElementById('playBtnText').textContent = 'Stop';
+      document.getElementById('playIcon').innerHTML = `<rect x="6" y="6" width="12" height="12" rx="2"/>`;
+      document.getElementById('playheadLine').classList.remove('hidden');
+      document.getElementById('statusBadge').textContent = 'Играет';
+      document.getElementById('statusBadge').className = 'px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 font-semibold';
+      renderTracksUI();
+      renderLibrary();
+
+      const tick = () => {
+        if (!isPlaying) return;
+        const elapsed = ctx.currentTime - playStartTime;
+        if (elapsed >= maxDur) {
+          stopPlayback(false);
+          return;
+        }
+        playOffsetSec = elapsed;
+        if (!isSeekingWave) updatePlayheadUI(elapsed);
+        playRaf = requestAnimationFrame(tick);
+      };
+      tick();
+    }
+
+    function stopPlayback(keepPosition = false) {
+      isPlaying = false;
+      cancelAnimationFrame(playRaf);
+      playSources.forEach(item => {
+        try { item.src.stop(); } catch (e) {}
+        try { item.src.disconnect(); } catch (e) {}
+        try { item.g.disconnect(); } catch (e) {}
+        if (item.tfx) {
+          try { item.tfx.dispose(); } catch (e) {}
+        }
+      });
+      playSources = [];
+      if (playSource) {
+        try { playSource.stop(); } catch (e) {}
+        try { playSource.disconnect(); } catch (e) {}
+        playSource = null;
+      }
+      if (fxGraph) {
+        fxGraph.dispose();
+        fxGraph = null;
+      }
+      document.getElementById('playBtnText').textContent = 'Play';
+      document.getElementById('playIcon').innerHTML = `<path d="M8 5v14l11-7z"/>`;
+      if (!keepPosition) {
+        playOffsetSec = 0;
+        updatePlayheadUI(0);
+      } else {
+        updatePlayheadUI(playOffsetSec);
+      }
+      if (!isRecording) {
+        document.getElementById('statusBadge').textContent = 'Готов';
+        document.getElementById('statusBadge').className = 'px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold';
+      }
+      renderTracksUI();
+      renderLibrary();
+    }
+
+    // ====== ОФЛАЙН-РЕНДЕР И ЭКСПОРТ ======
+    async function renderProcessedBuffer() {
+      const tracks = activeTracksData.length ? activeTracksData : (activeAudioBuffer ? [{ buffer: activeAudioBuffer, volume: 1, muted: false, solo: false, offsetMs: 0 }] : []);
+      const anySolo = tracks.some(t => t.solo);
+      const active = tracks.filter(t => (anySolo ? t.solo : !t.muted) && t.buffer);
+      if (!active.length) throw new Error('Нет активных дорожек для экспорта');
+
+      const sampleRate = active[0].buffer.sampleRate || 44100;
+      const tailSec = (currentFx.reverb.on ? currentFx.reverb.decay + 0.5 : 0) + (currentFx.delay.on ? 1.5 : 0.2);
+      const totalDur = getMaxTracksDuration(active) + tailSec;
+      const offline = new OfflineAudioContext(2, Math.max(1, Math.ceil(totalDur * sampleRate)), sampleRate);
+
+      const mixBus = offline.createGain();
+      mixBus.gain.value = 1;
+      const graph = buildEffectsGraph(offline, currentFx);
+      mixBus.connect(graph.inputNode);
+      graph.outputNode.connect(offline.destination);
+
+      const gainNorm = active.length > 1 ? Math.min(1, 1 / Math.sqrt(active.length)) : 1;
+      const trackGraphs = [];
+      active.forEach(t => {
+        const useTrackFx = t.fx && hasAnyFxEnabled(t.fx);
+        const effFx = useTrackFx ? t.fx : null;
+        let buf = t.buffer;
+        if (effFx ? effFx.gate.on : currentFx.gate.on) {
+          const gSettings = effFx ? effFx.gate : currentFx.gate;
+          buf = applyNoiseGateToBuffer(offline, t.buffer, gSettings.threshold, gSettings.release);
+        }
+        const src = offline.createBufferSource();
+        src.buffer = buf;
+        const g = offline.createGain();
+        g.gain.value = (t.volume ?? 1) * gainNorm;
+        src.connect(g);
+        if (useTrackFx) {
+          const tfx = buildEffectsGraph(offline, effFx);
+          g.connect(tfx.inputNode);
+          tfx.outputNode.connect(mixBus);
+          trackGraphs.push(tfx);
+        } else {
+          g.connect(mixBus);
+        }
+        src.start(0, Math.max(0, (t.offsetMs || 0) / 1000));
+      });
+
+      const rendered = await offline.startRendering();
+      trackGraphs.forEach(tg => { try { tg.dispose(); } catch (e) {} });
+      graph.dispose();
+      return rendered;
+    }
+
+    function encodeWAV(buffer) {
+      const numCh = buffer.numberOfChannels;
+      const sampleRate = buffer.sampleRate;
+      const numFrames = buffer.length;
+      const dataSize = numFrames * numCh * 2;
+      const arrayBuf = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(arrayBuf);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numCh, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * numCh * 2, true);
+      view.setUint16(32, numCh * 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, dataSize, true);
+
+      let offset = 44;
+      const channels = [];
+      for (let c = 0; c < numCh; c++) channels.push(buffer.getChannelData(c));
+      for (let i = 0; i < numFrames; i++) {
+        for (let c = 0; c < numCh; c++) {
+          let s = Math.max(-1, Math.min(1, channels[c][i]));
+          view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          offset += 2;
+        }
+      }
+      return new Blob([arrayBuf], { type: 'audio/wav' });
+    }
+
+    function encodeMP3(buffer) {
+      if (typeof lamejs === 'undefined') throw new Error('Файл lame.min.js не найден рядом с index.html');
+      const numCh = Math.min(2, buffer.numberOfChannels);
+      const mp3enc = new lamejs.Mp3Encoder(numCh, buffer.sampleRate, 192);
+      const left = buffer.getChannelData(0);
+      const right = numCh > 1 ? buffer.getChannelData(1) : left;
+      const blockSize = 1152;
+      const mp3Data = [];
+
+      const floatToInt16 = (arr, start, end) => {
+        const out = new Int16Array(end - start);
+        for (let i = 0; i < out.length; i++) {
+          const s = Math.max(-1, Math.min(1, arr[start + i]));
+          out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+        }
+        return out;
+      };
+
+      for (let i = 0; i < buffer.length; i += blockSize) {
+        const end = Math.min(buffer.length, i + blockSize);
+        const lChunk = floatToInt16(left, i, end);
+        const rChunk = numCh > 1 ? floatToInt16(right, i, end) : lChunk;
+        const buf = numCh === 2 ? mp3enc.encodeBuffer(lChunk, rChunk) : mp3enc.encodeBuffer(lChunk);
+        if (buf.length > 0) mp3Data.push(buf);
+      }
+      const flush = mp3enc.flush();
+      if (flush.length > 0) mp3Data.push(flush);
+      return new Blob(mp3Data, { type: 'audio/mpeg' });
+    }
+
+    function openExportModal(blob, filename) {
+      if (lastExportUrl) URL.revokeObjectURL(lastExportUrl);
+      lastExportUrl = URL.createObjectURL(blob);
+      lastExportFile = new File([blob], filename, { type: blob.type });
+
+      document.getElementById('exportFileInfo').textContent = `${filename} • ${formatBytes(blob.size)}`;
+      document.getElementById('exportPreviewAudio').src = lastExportUrl;
+
+      const dl = document.getElementById('exportDownloadLink');
+      dl.href = lastExportUrl;
+      dl.download = filename;
+
+      const shareBtn = document.getElementById('btnExportShare');
+      if (navigator.canShare && navigator.canShare({ files: [lastExportFile] })) {
+        shareBtn.classList.remove('hidden');
+      } else {
+        shareBtn.classList.add('hidden');
+      }
+
+      const modal = document.getElementById('exportModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    async function exportWav() {
+      if (isExporting || (!activeAudioBuffer && !activeTracksData.length)) return;
+      isExporting = true;
+      showToast('Рендер WAV...');
+      try {
+        const rendered = await renderProcessedBuffer();
+        const blob = encodeWAV(rendered);
+        const rec = recordings.find(r => r.id === activeId);
+        const name = (rec ? rec.name : 'recording').replace(/[^\wа-яА-Я0-9\- ]+/g, '_').trim() + '.wav';
+        openExportModal(blob, name);
+      } catch (e) {
+        showRecordError('Ошибка экспорта WAV: ' + (e.message || e));
+      } finally {
+        isExporting = false;
+      }
+    }
+
+    async function exportMp3() {
+      if (isExporting || (!activeAudioBuffer && !activeTracksData.length)) return;
+      isExporting = true;
+      showToast('Кодирование MP3...');
+      try {
+        const rendered = await renderProcessedBuffer();
+        const blob = encodeMP3(rendered);
+        const rec = recordings.find(r => r.id === activeId);
+        const name = (rec ? rec.name : 'recording').replace(/[^\wа-яА-Я0-9\- ]+/g, '_').trim() + '.mp3';
+        openExportModal(blob, name);
+      } catch (e) {
+        showRecordError('Ошибка экспорта MP3: ' + (e.message || e));
+      } finally {
+        isExporting = false;
+      }
+    }
+
+    // ====== ПРИВЯЗКА СОБЫТИЙ ======
+    document.getElementById('btnMetronomeToggle').addEventListener('click', () => {
+      if (metroRunning) stopMetronome();
+      else startMetronome();
+    });
+    document.getElementById('btnMetroMinus').addEventListener('click', () => setMetroBpm(metroBpm - 5));
+    document.getElementById('btnMetroPlus').addEventListener('click', () => setMetroBpm(metroBpm + 5));
+    document.getElementById('metroBpmInput').addEventListener('change', e => setMetroBpm(e.target.value));
+
+    document.getElementById('btnRecord').addEventListener('click', () => {
+      if (isRecording) stopRecording();
+      else startRecording(false);
+    });
+    document.getElementById('btnAddTrack').addEventListener('click', () => {
+      if (isRecording) {
+        if (isOverdubbing) stopRecording();
+      } else {
+        startRecording(activeTracksData.length > 0 && !!activeId, activeTracksData.length);
+      }
+    });
+    document.getElementById('btnOverdubStop').addEventListener('click', () => {
+      if (isRecording) stopRecording();
+    });
+    document.getElementById('btnPlay').addEventListener('click', () => {
+      if (isPlaying) stopPlayback(true);
+      else {
+        if (playDurationSec && playOffsetSec >= playDurationSec - 0.05) playOffsetSec = 0;
+        startPlayback(playOffsetSec);
+      }
+    });
+
+    document.getElementById('btnRefreshMics').addEventListener('click', refreshMicrophones);
+    document.getElementById('btLatencySlider').addEventListener('input', e => {
+      document.getElementById('valBtLatency').textContent = `${e.target.value} ms`;
+    });
+
+    const seekSlider = document.getElementById('seekSlider');
+    seekSlider.addEventListener('input', e => {
+      isSeekingWave = true;
+      const val = parseFloat(e.target.value) || 0;
+      playOffsetSec = val;
+      updatePlayheadUI(val);
+    });
+    seekSlider.addEventListener('change', e => {
+      isSeekingWave = false;
+      seekTo(parseFloat(e.target.value) || 0);
+    });
+
+    const waveContainer = document.getElementById('waveContainer');
+    function getSeekSecFromClientX(clientX) {
+      const dur = playDurationSec || getMaxTracksDuration(activeTracksData) || (activeAudioBuffer ? activeAudioBuffer.duration : 0);
+      if (!dur) return 0;
+      const rect = waveContainer.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+      return ratio * dur;
+    }
+    waveContainer.addEventListener('mousedown', e => {
+      if (isRecording || (!activeAudioBuffer && !activeTracksData.length)) return;
+      isSeekingWave = true;
+      playOffsetSec = getSeekSecFromClientX(e.clientX);
+      updatePlayheadUI(playOffsetSec);
+    });
+    window.addEventListener('mousemove', e => {
+      if (!isSeekingWave || isRecording) return;
+      playOffsetSec = getSeekSecFromClientX(e.clientX);
+      updatePlayheadUI(playOffsetSec);
+    });
+    window.addEventListener('mouseup', () => {
+      if (!isSeekingWave) return;
+      isSeekingWave = false;
+      if (!isRecording && (activeAudioBuffer || activeTracksData.length)) seekTo(playOffsetSec);
+    });
+    waveContainer.addEventListener('touchstart', e => {
+      if (isRecording || (!activeAudioBuffer && !activeTracksData.length)) return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      isSeekingWave = true;
+      playOffsetSec = getSeekSecFromClientX(touch.clientX);
+      updatePlayheadUI(playOffsetSec);
+    }, { passive: true });
+    waveContainer.addEventListener('touchmove', e => {
+      if (!isSeekingWave || isRecording) return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      playOffsetSec = getSeekSecFromClientX(touch.clientX);
+      updatePlayheadUI(playOffsetSec);
+    }, { passive: true });
+    waveContainer.addEventListener('touchend', () => {
+      if (!isSeekingWave) return;
+      isSeekingWave = false;
+      if (!isRecording && (activeAudioBuffer || activeTracksData.length)) seekTo(playOffsetSec);
+    });
+
+    document.getElementById('btnExportWav').addEventListener('click', exportWav);
+    document.getElementById('btnExportMp3').addEventListener('click', exportMp3);
+    document.getElementById('btnExportClose').addEventListener('click', () => {
+      const modal = document.getElementById('exportModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.getElementById('exportPreviewAudio').pause();
+    });
+    document.getElementById('btnExportOpen').addEventListener('click', () => {
+      if (lastExportUrl) window.open(lastExportUrl, '_blank');
+    });
+    document.getElementById('btnExportShare').addEventListener('click', async () => {
+      if (lastExportFile && navigator.share) {
+        try { await navigator.share({ files: [lastExportFile], title: lastExportFile.name }); } catch (e) {}
+      }
+    });
+
+    document.getElementById('btnRenameCancel').addEventListener('click', closeRenameModal);
+    document.getElementById('btnRenameSave').addEventListener('click', saveRename);
+    document.getElementById('renameInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') saveRename();
+      if (e.key === 'Escape') closeRenameModal();
+    });
+
+    // Переключение вкладок
+    const tabStudioBtn = document.getElementById('tabStudioBtn');
+    const tabTracksBtn = document.getElementById('tabTracksBtn');
+    const tabLibraryBtn = document.getElementById('tabLibraryBtn');
+    const studioPanel = document.getElementById('studioPanel');
+    const tracksPanel = document.getElementById('tracksPanel');
+    const libraryPanel = document.getElementById('libraryPanel');
+
+    function switchMainTab(tab) {
+      const activeCls = 'px-3 py-1.5 rounded-lg bg-white text-orange-600 shadow-sm text-xs font-bold transition';
+      const idleCls = 'px-3 py-1.5 rounded-lg text-stone-600 text-xs font-semibold transition';
+
+      tabStudioBtn.className = tab === 'studio' ? activeCls : idleCls;
+      tabTracksBtn.className = tab === 'tracks' ? activeCls : idleCls;
+      tabLibraryBtn.className = (tab === 'library' ? activeCls : idleCls) + ' lg:hidden';
+
+      studioPanel.classList.toggle('hidden', tab !== 'studio');
+      tracksPanel.classList.toggle('hidden', tab !== 'tracks');
+      tracksPanel.classList.toggle('flex', tab === 'tracks');
+      if (tab === 'library') {
+        libraryPanel.classList.remove('hidden');
+        libraryPanel.classList.add('flex');
+      } else {
+        libraryPanel.classList.add('hidden');
+        libraryPanel.classList.remove('flex');
+      }
+      if (tab === 'tracks') renderTracksUI();
+      if (tab === 'studio') drawStaticWave(activeAudioBuffer);
+    }
+
+    tabStudioBtn.addEventListener('click', () => switchMainTab('studio'));
+    tabTracksBtn.addEventListener('click', () => switchMainTab('tracks'));
+    tabLibraryBtn.addEventListener('click', () => switchMainTab('library'));
+    document.getElementById('btnTracksPlay').addEventListener('click', () => {
+      if (isPlaying) stopPlayback(true);
+      else startPlayback(0);
+    });
+    document.getElementById('btnDoneTrackFx').addEventListener('click', () => {
+      editingTrackIdx = null;
+      document.getElementById('editingTrackBanner').classList.add('hidden');
+      const rec = recordings.find(r => r.id === activeId);
+      currentFx = normalizeFx(rec ? rec.fx : null);
+      syncControlsFromFx();
+      renderChainOrderUI();
+      switchMainTab('tracks');
+    });
+
+    document.querySelectorAll('[data-fx]').forEach(card => {
+      const key = card.dataset.fx;
+      const up = card.querySelector('.btn-move-up');
+      const dn = card.querySelector('.btn-move-down');
+      if (up) up.addEventListener('click', () => shiftFx(key, -1));
+      if (dn) dn.addEventListener('click', () => shiftFx(key, 1));
+    });
+
+    document.getElementById('btnResetFx').addEventListener('click', () => {
+      currentFx = createDefaultFx();
+      syncControlsFromFx();
+      if (fxGraph) fxGraph.reconnect(currentFx.chainOrder);
+      applyFxChange();
+      showToast('Эффекты сброшены');
+    });
+
+    document.getElementById('fxMaster').addEventListener('input', e => {
+      currentFx.master = parseFloat(e.target.value);
+      applyFxChange();
+    });
+
+    document.getElementById('fxGateOn').addEventListener('change', e => { currentFx.gate.on = e.target.checked; applyFxChange(); });
+    document.getElementById('fxGateThresh').addEventListener('input', e => { currentFx.gate.threshold = parseInt(e.target.value, 10); syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxGateRelease').addEventListener('input', e => { currentFx.gate.release = parseInt(e.target.value, 10); syncControlsFromFx(); applyFxChange(); });
+
+    document.getElementById('fxPitchOn').addEventListener('change', e => { currentFx.pitch.on = e.target.checked; applyFxChange(); });
+    document.getElementById('fxPitchSemi').addEventListener('input', e => { currentFx.pitch.semitones = parseInt(e.target.value, 10); syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxPitchMix').addEventListener('input', e => { currentFx.pitch.mix = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+    document.querySelectorAll('.pitch-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentFx.pitch.semitones = parseInt(btn.dataset.semi, 10);
+        currentFx.pitch.on = currentFx.pitch.semitones !== 0;
+        syncControlsFromFx();
+        applyFxChange();
+      });
+    });
+
+    document.getElementById('fxEqOn').addEventListener('change', e => { currentFx.eq.on = e.target.checked; applyFxChange(); });
+    document.getElementById('fxEqLow').addEventListener('input', e => { currentFx.eq.low = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxEqMid').addEventListener('input', e => { currentFx.eq.mid = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxEqMidFreq').addEventListener('input', e => { currentFx.eq.midFreq = parseInt(e.target.value, 10); syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxEqHigh').addEventListener('input', e => { currentFx.eq.high = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+
+    document.getElementById('fxCompOn').addEventListener('change', e => { currentFx.comp.on = e.target.checked; applyFxChange(); });
+    document.getElementById('fxCompThresh').addEventListener('input', e => { currentFx.comp.threshold = parseInt(e.target.value, 10); syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxCompRatio').addEventListener('input', e => { currentFx.comp.ratio = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxCompMakeup').addEventListener('input', e => { currentFx.comp.makeup = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+
+    document.getElementById('fxLofiOn').addEventListener('change', e => { currentFx.lofi.on = e.target.checked; applyFxChange(); });
+    document.getElementById('fxLofiRate').addEventListener('input', e => { currentFx.lofi.rate = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxLofiDepth').addEventListener('input', e => { currentFx.lofi.depth = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+    document.querySelectorAll('.lofi-wave-btn').forEach(btn => {
+      btn.addEventListener('click', () => { currentFx.lofi.wave = btn.dataset.wave; syncControlsFromFx(); applyFxChange(); });
+    });
+
+    document.getElementById('fxChorusOn').addEventListener('change', e => { currentFx.chorus.on = e.target.checked; applyFxChange(); });
+    document.getElementById('fxChorusRate').addEventListener('input', e => { currentFx.chorus.rate = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxChorusDepth').addEventListener('input', e => { currentFx.chorus.depth = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxChorusMix').addEventListener('input', e => { currentFx.chorus.mix = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+
+    document.getElementById('fxDelayOn').addEventListener('change', e => { currentFx.delay.on = e.target.checked; applyFxChange(); });
+    document.getElementById('btnDelayModeSync').addEventListener('click', () => { currentFx.delay.mode = 'sync'; syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('btnDelayModeFree').addEventListener('click', () => { currentFx.delay.mode = 'free'; syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('btnDelayPingPong').addEventListener('click', () => { currentFx.delay.pingPong = !currentFx.delay.pingPong; syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxDelayBpm').addEventListener('input', e => { currentFx.delay.bpm = parseInt(e.target.value, 10); syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxDelayBpmNum').addEventListener('change', e => {
+      currentFx.delay.bpm = Math.max(40, Math.min(240, parseInt(e.target.value, 10) || 120));
+      syncControlsFromFx();
+      applyFxChange();
+    });
+    document.getElementById('fxDelayTimeMs').addEventListener('input', e => { currentFx.delay.timeMs = parseInt(e.target.value, 10); syncControlsFromFx(); applyFxChange(); });
+    document.querySelectorAll('.div-btn').forEach(btn => {
+      btn.addEventListener('click', () => { currentFx.delay.div = btn.dataset.div; syncControlsFromFx(); applyFxChange(); });
+    });
+    document.getElementById('fxDelayFeedback').addEventListener('input', e => { currentFx.delay.feedback = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxDelayMix').addEventListener('input', e => { currentFx.delay.mix = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+
+    document.getElementById('fxReverbOn').addEventListener('change', e => { currentFx.reverb.on = e.target.checked; applyFxChange(); });
+    document.getElementById('fxReverbDecay').addEventListener('input', e => { currentFx.reverb.decay = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxReverbMix').addEventListener('input', e => { currentFx.reverb.mix = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+
+    document.getElementById('fxLimiterOn').addEventListener('change', e => { currentFx.limiter.on = e.target.checked; applyFxChange(); });
+    document.getElementById('fxLimBoost').addEventListener('input', e => { currentFx.limiter.boost = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+    document.getElementById('fxLimCeiling').addEventListener('input', e => { currentFx.limiter.ceiling = parseFloat(e.target.value); syncControlsFromFx(); applyFxChange(); });
+
+    window.addEventListener('resize', () => {
+      if (!isRecording) drawStaticWave(activeAudioBuffer);
+    });
+
+    // ====== РЕГИСТРАЦИЯ SERVICE WORKER ======
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    // ====== ИНИЦИАЛИЗАЦИЯ ======
+    async function init() {
+      syncControlsFromFx();
+      renderChainOrderUI();
+      renderTracksUI();
+      drawStaticWave(null);
+      try {
+        await openDB();
+        const items = await dbGetAll();
+        recordings = items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderLibrary();
+      } catch (e) {
+        showRecordError('Не удалось открыть локальную базу данных IndexedDB.');
+      }
+      refreshMicrophones();
+    }
+
+    init();
+  </script>
+</body>
+</html>

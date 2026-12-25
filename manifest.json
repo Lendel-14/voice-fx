@@ -1,0 +1,25 @@
+{
+"name": "Studio Voice FX",
+"short_name": "Voice FX",
+"description": "Офлайн-диктофон с живой цепочкой эффектов и многодорожечной записью",
+"start_url": "./index.html",
+"scope": "./",
+"display": "standalone",
+"orientation": "portrait-primary",
+"background_color": "#ffba99",
+"theme_color": "#ffba99",
+"icons": [
+{
+"src": "./icon-512.png",
+"sizes": "192x192",
+"type": "image/png",
+"purpose": "any maskable"
+},
+{
+"src": "./icon-512.png",
+"sizes": "512x512",
+"type": "image/png",
+"purpose": "any maskable"
+}
+]
+}
