@@ -1,4 +1,4 @@
-const CACHE_NAME = 'studio-voice-fx-v16';
+const CACHE_NAME = 'studio-voice-fx-v17';
 const ASSETS = [
   './',
   './index.html',
