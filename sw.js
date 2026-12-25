@@ -1,4 +1,4 @@
-const CACHE_NAME = 'studio-voice-fx-v12';
+const CACHE_NAME = 'studio-voice-fx-v16';
 const ASSETS = [
   './',
   './index.html',
@@ -9,26 +9,24 @@ const ASSETS = [
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      return Promise.allSettled(ASSETS.map(url => cache.add(url)));
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then(cache => Promise.allSettled(ASSETS.map(url => cache.add(url))))
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(keys => {
-      return Promise.all(
-        keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))
-      );
-    }).then(() => self.clients.claim())
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
 
-  // Network First: при наличии интернета всегда берём свежий файл с GitHub и обновляем кэш
+  // Network First: при наличии интернета берём свежую версию и обновляем кэш
   event.respondWith(
     fetch(event.request, { cache: 'no-store' })
       .then(response => {
@@ -41,7 +39,7 @@ self.addEventListener('fetch', event => {
         return response;
       })
       .catch(() => {
-        // Нет интернета — отдаём из кэша
+        // Офлайн-режим: отдаём из кэша
         return caches.match(event.request).then(cached => cached || caches.match('./index.html'));
       })
   );
