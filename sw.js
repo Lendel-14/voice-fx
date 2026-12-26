@@ -1,4 +1,4 @@
-const CACHE_NAME = 'studio-voice-fx-v25';
+const CACHE_NAME = 'studio-voice-fx-v26';
 
 const ASSETS_TO_CACHE = [
   './',
@@ -20,7 +20,6 @@ self.addEventListener('install', (event) => {
             await cache.put(url, res);
           }
         } catch (err) {
-          // Если отдельного файла нет (например, lame.min.js), не ломаем установку
           console.warn('[SW] Не удалось кэшировать:', url, err);
         }
       }
@@ -28,7 +27,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Активация: удаляем все старые версии кэша (v24 и ниже) и сразу берём контроль
+// Активация: удаляем все старые версии кэша (v25 и ниже) и сразу берём контроль
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
