@@ -1,6 +1,5 @@
-const CACHE_NAME = 'studio-voice-fx-v27';
-
-const ASSETS_TO_CACHE = [
+const CACHE_NAME = 'studio-voice-fx-v28';
+const ASSETS = [
   './',
   './index.html',
   './manifest.json',
@@ -8,62 +7,32 @@ const ASSETS_TO_CACHE = [
   './lame.min.js'
 ];
 
-// Установка: принудительно скачиваем свежие файлы в обход HTTP-кэша браузера
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      for (const url of ASSETS_TO_CACHE) {
-        try {
-          const req = new Request(url, { cache: 'reload' });
-          const res = await fetch(req);
-          if (res && res.ok) {
-            await cache.put(url, res);
-          }
-        } catch (err) {
-          console.warn('[SW] Не удалось кэшировать:', url, err);
-        }
-      }
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
   );
 });
 
-// Активация: удаляем все старые версии кэша (v26 и ниже) и сразу берём контроль
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key !== CACHE_NAME)
-            .map((key) => caches.delete(key))
-        )
-      )
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-// Перехват запросов: сначала сеть (Network First), при отсутствии сети — кэш
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-
   event.respondWith(
-    fetch(event.request, { cache: 'no-store' })
-      .then((networkResponse) => {
-        if (networkResponse && networkResponse.ok && networkResponse.type === 'basic') {
-          const responseClone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone).catch(() => {});
-          });
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.status === 200) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
         }
-        return networkResponse;
+        return response;
       })
-      .catch(() =>
-        caches.match(event.request).then((cached) => {
-          if (cached) return cached;
-          if (event.request.mode === 'navigate') {
-            return caches.match('./index.html');
-          }
-        })
-      )
+      .catch(() => caches.match(event.request))
   );
 });
