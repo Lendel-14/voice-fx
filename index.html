@@ -839,7 +839,7 @@
           </svg>
         </div>
         <div>
-          <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-stone-800 leading-tight">Studio Voice FX <span class="text-[10px] font-mono font-bold text-orange-600 bg-orange-100 px-1.5 py-0.5 rounded-md align-middle">v26</span></h1>
+          <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-stone-800 leading-tight">Studio Voice FX <span class="text-[10px] font-mono font-bold text-orange-600 bg-orange-100 px-1.5 py-0.5 rounded-md align-middle">v27</span></h1>
           <p class="text-[11px] text-stone-500">Офлайн-диктофон с живой цепочкой эффектов</p>
         </div>
       </div>
@@ -2467,17 +2467,21 @@
     // ====== АУДИО ГРАФ ЭФФЕКТОВ ======
     function createReverbImpulse(ctx, decaySec) {
       const rate = ctx.sampleRate;
-      const len = Math.max(1, Math.floor(rate * Math.max(0.4, Math.min(6, decaySec))));
+      const clampedDecay = Math.max(0.4, Math.min(4.0, decaySec));
+      const len = Math.max(1, Math.floor(rate * clampedDecay));
       const impulse = ctx.createBuffer(2, len, rate);
-      const preDelay = Math.floor(rate * 0.014);
+      const preDelay = Math.floor(rate * 0.016);
       for (let ch = 0; ch < 2; ch++) {
         const out = impulse.getChannelData(ch);
-        let lp = 0;
+        let lp1 = 0;
+        let lp2 = 0;
         for (let i = preDelay; i < len; i++) {
           const t = (i - preDelay) / Math.max(1, len - preDelay);
-          const env = Math.pow(1 - t, 2.8);
-          lp = lp * 0.55 + (Math.random() * 2 - 1) * 0.45;
-          out[i] = lp * env * (i < preDelay + rate * 0.04 ? 0.35 : 1) * 0.55;
+          const env = Math.pow(1 - t, 3.0);
+          // Двойное сглаживание (мягкий lowpass) убирает резкое «цыканье» в хвосте реверберации
+          lp1 = lp1 * 0.72 + (Math.random() * 2 - 1) * 0.28;
+          lp2 = lp2 * 0.65 + lp1 * 0.35;
+          out[i] = lp2 * env * (i < preDelay + rate * 0.04 ? 0.3 : 1) * 0.65;
         }
       }
       return impulse;
@@ -2730,6 +2734,11 @@
           pitchDry.gain.setTargetAtTime(Math.cos(mix * Math.PI * 0.5), now, 0.02);
           pitchWet.gain.setTargetAtTime(Math.sin(mix * Math.PI * 0.5), now, 0.02);
         } else {
+          // Сбрасываем скорость генераторов, чтобы Pitch Shifter не грузил CPU вхолостую
+          pRampA.playbackRate.setValueAtTime(0, now);
+          pRampB.playbackRate.setValueAtTime(0, now);
+          pFadeSrcA.playbackRate.setValueAtTime(0, now);
+          pFadeSrcB.playbackRate.setValueAtTime(0, now);
           pitchDry.gain.setTargetAtTime(1, now, 0.02);
           pitchWet.gain.setTargetAtTime(0, now, 0.02);
         }
@@ -4269,6 +4278,11 @@
           echoCancellation: false,
           noiseSuppression: false,
           autoGainControl: false,
+          googEchoCancellation: false,
+          googNoiseSuppression: false,
+          googAutoGainControl: false,
+          googHighpassFilter: false,
+          googTypingNoiseDetection: false,
           channelCount: { ideal: 2 },
           sampleRate: { ideal: 48000 },
           sampleSize: { ideal: 16 }
@@ -4942,7 +4956,7 @@
       }
 
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-        navigator.serviceWorker.register('./sw.js?v=26', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./sw.js?v=27', { updateViaCache: 'none' })
           .then((reg) => { reg.update().catch(() => {}); })
           .catch(() => {});
         let swRefreshing = false;
