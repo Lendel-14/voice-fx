@@ -1,52 +1,70 @@
-const CACHE_NAME = 'studio-voice-fx-v18-r2';
-const ASSETS = [
+const CACHE_NAME = 'studio-voice-fx-v19';
+
+const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
-  './lame.min.js',
-  './icon-512.png'
+  './icon-512.png',
+  './lame.min.js'
 ];
 
-self.addEventListener('install', event => {
+// Установка: принудительно скачиваем свежие файлы в обход HTTP-кэша браузера
+self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => Promise.allSettled(
-        ASSETS.map(url =>
-          fetch(url, { cache: 'reload' }).then(res => {
-            if (res && res.ok) return cache.put(url, res);
-          })
-        )
-      ))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(async (cache) => {
+      for (const url of ASSETS_TO_CACHE) {
+        try {
+          const req = new Request(url, { cache: 'reload' });
+          const res = await fetch(req);
+          if (res && res.ok) {
+            await cache.put(url, res);
+          }
+        } catch (err) {
+          // Если отдельного файла нет (например, lame.min.js), не ломаем установку
+          console.warn('[SW] Не удалось кэшировать:', url, err);
+        }
+      }
+    }).then(() => self.skipWaiting())
   );
 });
 
-self.addEventListener('activate', event => {
+// Активация: удаляем все старые версии кэша (v18 и ниже) и сразу берём контроль
+self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', event => {
+// Перехват запросов: сначала сеть (Network First), при отсутствии сети — кэш
+self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
-  // Network First: при наличии интернета берём свежую версию и обновляем кэш
   event.respondWith(
     fetch(event.request, { cache: 'no-store' })
-      .then(response => {
-        if (response && response.status === 200 && response.type === 'basic') {
-          const responseToCache = response.clone();
-          caches.open(CACHE_NAME).then(cache => {
-            cache.put(event.request, responseToCache);
+      .then((networkResponse) => {
+        if (networkResponse && networkResponse.ok && networkResponse.type === 'basic') {
+          const responseClone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, responseClone).catch(() => {});
           });
         }
-        return response;
+        return networkResponse;
       })
-      .catch(() => {
-        // Офлайн-режим: отдаём из кэша
-        return caches.match(event.request).then(cached => cached || caches.match('./index.html'));
-      })
+      .catch(() =>
+        caches.match(event.request).then((cached) => {
+          if (cached) return cached;
+          if (event.request.mode === 'navigate') {
+            return caches.match('./index.html');
+          }
+        })
+      )
   );
 });
