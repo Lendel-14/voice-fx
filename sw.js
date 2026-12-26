@@ -1,4 +1,4 @@
-const CACHE_NAME = 'studio-voice-fx-v19';
+const CACHE_NAME = 'studio-voice-fx-v25';
 
 const ASSETS_TO_CACHE = [
   './',
@@ -28,7 +28,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Активация: удаляем все старые версии кэша (v18 и ниже) и сразу берём контроль
+// Активация: удаляем все старые версии кэша (v24 и ниже) и сразу берём контроль
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
