@@ -4261,7 +4261,15 @@
 
       try {
         const micId = document.getElementById('micSelect')?.value || '';
-        const audioConstraints = micId ? { deviceId: { exact: micId } } : true;
+        const audioConstraints = {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          channelCount: { ideal: 2 },
+          sampleRate: { ideal: 48000 },
+          sampleSize: { ideal: 16 }
+        };
+        if (micId) audioConstraints.deviceId = { exact: micId };
         mediaStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
         refreshMicrophones();
 
@@ -4272,7 +4280,10 @@
         source.connect(recAnalyser);
 
         const mimeType = getBestAudioMimeType();
-        mediaRecorder = mimeType ? new MediaRecorder(mediaStream, { mimeType }) : new MediaRecorder(mediaStream);
+        const recorderOptions = mimeType
+          ? { mimeType, audioBitsPerSecond: 192000 }
+          : { audioBitsPerSecond: 192000 };
+        mediaRecorder = new MediaRecorder(mediaStream, recorderOptions);
         recordedChunks = [];
 
         isRecording = true;
