@@ -1,5 +1,6 @@
-const CACHE_NAME = 'studio-voice-fx-v28';
-const ASSETS = [
+const CACHE_NAME = 'studio-voice-fx-v30';
+
+const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
@@ -7,32 +8,63 @@ const ASSETS = [
   './lame.min.js'
 ];
 
+// Установка: принудительно скачиваем свежие файлы в обход HTTP-кэша браузера
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then(async (cache) => {
+      for (const url of ASSETS_TO_CACHE) {
+        try {
+          const req = new Request(url, { cache: 'reload' });
+          const res = await fetch(req);
+          if (res && res.ok) {
+            await cache.put(url, res);
+          }
+        } catch (err) {
+          // Если отдельного файла нет (например, lame.min.js), не ломаем установку
+          console.warn('[SW] Не удалось кэшировать:', url, err);
+        }
+      }
+    }).then(() => self.skipWaiting())
   );
 });
 
+// Активация: удаляем все старые версии кэша (v29 и ниже) и сразу берём контроль
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
 
+// Перехват запросов: сначала сеть (Network First), при отсутствии сети — кэш
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
   event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        if (response && response.status === 200) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
+    fetch(event.request, { cache: 'no-store' })
+      .then((networkResponse) => {
+        if (networkResponse && networkResponse.ok && networkResponse.type === 'basic') {
+          const responseClone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, responseClone).catch(() => {});
+          });
         }
-        return response;
+        return networkResponse;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() =>
+        caches.match(event.request).then((cached) => {
+          if (cached) return cached;
+          if (event.request.mode === 'navigate') {
+            return caches.match('./index.html');
+          }
+        })
+      )
   );
 });
